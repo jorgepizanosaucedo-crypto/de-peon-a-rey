@@ -581,7 +581,7 @@ async function schPlayUser(tok, from, to, promo, dragged) {
 async function schPlayAfter(tok, byUser) {
   const P = LS.P, g = P.g, p = P.p, n = p.n;
   schPlayInfo();
-  if (g.in_checkmate()) return schPlayEnd(tok, byUser ? 'win' : 'lose', byUser ? null : 'Te di mate. ¡Revancha!');
+  if (g.in_checkmate()) { LS.board.gameEnd({ winner: g.turn() === 'w' ? 'b' : 'w', reason: 'mate', mine: P.side, quiet: true }); return schPlayEnd(tok, byUser ? 'win' : 'lose', byUser ? null : 'Te di mate. ¡Revancha!'); }
   if (g.in_draw() || g.in_stalemate() || g.in_threefold_repetition()) {
     if (p.goal === 'hold') return schPlayEnd(tok, 'win', '¡Tablas! Aguantaste: eso era lo que había que hacer.');
     return schPlayEnd(tok, 'draw', g.in_stalemate() ? 'Ahogado: el rey no tenía jugadas y no estaba en jaque. Eso es tablas. Déjale siempre una casilla libre.' : karenLine('playDraw'));

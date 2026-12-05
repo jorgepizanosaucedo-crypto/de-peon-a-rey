@@ -215,6 +215,17 @@ function cErrText(f, seed) {
   if (!betterDone && f.bestSan && o.best !== o.played) parts.push(`${c === 'inaccuracy' ? 'Lo más preciso era' : 'Lo mejor era'} ${cBestText(f)}.`);
   return parts.join(' ');
 }
+// Qué pieza se entrega en un brillante: la que movió (Ab5+) o la que se deja colgada a propósito (g3 con el caballo de d4)
+function cSacText(A, k, o) {
+  try {
+    const color = A.fens[k].split(' ')[1], left = unsafePieces(A.fens[k + 1], color);
+    if (!left.length) return 'Entregas material a propósito y es de lo mejor.';
+    const top = left.reduce((a, b) => (b.v > a.v ? b : a)), name = PIECE_ES[top.p[1]], fem = top.p[1] === 'q' || top.p[1] === 'r';
+    const lo = fem ? 'la' : 'lo';
+    if (top.sq === o.played.slice(2, 4)) return `Entregas tu ${name} en ${top.sq} a propósito y es de lo mejor: si te ${lo} comen, sale caro.`;
+    return `Dejas tu ${name} de ${top.sq} sin defensa a propósito y es de lo mejor: si te ${lo} comen, sale caro.`;
+  } catch (e) { return 'Entregas material a propósito y es de lo mejor.'; }
+}
 // Una jugada buena tuya.
 function cGoodText(f, A, k, seed) {
   const o = f.o, c = o.cls;
@@ -223,7 +234,7 @@ function cGoodText(f, A, k, seed) {
   const what = idea ? ` ${f.playedSan} ${idea}.` : '';
   const sb = f.wB == null ? 50 : f.wB;
   switch (c) {
-    case 'brilliant': return cPick(['¡Brillante!', '¡Jugadón!', '¡Brillante, de verdad!'], seed) + ' Entregas material a propósito y es de lo mejor.' + what;
+    case 'brilliant': return cPick(['¡Brillante!', '¡Jugadón!', '¡Brillante, de verdad!'], seed) + ' ' + cSacText(A, k, o) + what;
     case 'great': return cPick(['¡Gran jugada!', '¡Muy bien visto!', '¡Esa era!'], seed) + ` Era la única que ${sb >= 62 ? 'mantenía tu ventaja' : sb <= 38 ? 'te mantenía en la partida' : 'mantenía el equilibrio'}: las demás eran peores.` + what;
     case 'best': return cPick(['¡Exacto!', 'Perfecto.', 'Eso es.', '¡Bien visto!'], seed) + ' ' + cPick(['La mejor jugada.', 'Es justo lo que yo habría jugado.', 'La jugada del motor.'], seed + 3) + what;
     case 'excellent': return cPick(['Muy bien.', '¡Bien!', 'Buena idea.'], seed) + ` Casi tan buena como la mejor, que era ${f.bestSan}.` + what;
@@ -322,7 +333,7 @@ function azCoachBox() {
     onclick: e => { if (!e.target.closest('button') && AZK && AZK.ty.cur) AZK.ty.finish(); } },
   on ? h('span', { class: 'm-name' }, MASCOT.name) : null, head, p, line, acts);
   // debajo del globo, qué significa cada flecha del tablero
-  const legend = h('div', { class: 'cmp' }, h('span', null, h('i', { style: { background: 'var(--bad)' } }), 'Jugada hecha'), h('span', null, h('i', { style: { background: 'var(--good)' } }), 'Mejor jugada'), h('span', { class: 'muted kbd-hint' }, 'Usa ← y → en el teclado'));
+  const legend = h('div', { class: 'cmp' }, h('span', null, h('i', { style: { background: 'var(--bad)' } }), 'Jugada hecha'), h('span', null, h('i', { style: { background: 'var(--good)' } }), 'Mejor jugada'), h('span', { class: 'muted kbd-hint' }, '← → para moverte, espacio para reproducir, clic derecho para dibujar flechas'), h('span', { class: 'muted touch-hint' }, 'Mantén el dedo en el tablero y arrastra para dibujar flechas'));
   const box = h('div', { class: 'az-coach' + (on ? '' : ' plain'), id: 'az-coach' },
     h('div', { class: 'az-coach-row' }, on ? h('div', { class: 'k-face', 'aria-hidden': 'true' }, fig.body) : null, say), legend);
   AZK = { fig, ty: new Typer(), say, head, p, acts, line, at: 0, key: null, box };

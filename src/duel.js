@@ -532,8 +532,12 @@ function duelEnd(tok, res, why, resigned) {
   G.over = true; G.board.setInteractive(false); G.ty.stop();
   const rec = duelRecord(G.tier, res, why, G.g, G.color);
   const tier = G.tier, color = G.color, moves = Math.ceil(G.g.history().length / 2);
-  setTimeout(() => { if (DU === G) duelResult({ res, why, tier, color, moves, resigned, newBest: rec.newBest, game: rec.D.last[0] }); }, res === 'loss' && !resigned ? 900 : 700);
-  if (res === 'win') Sound.play('correct'); else if (res === 'loss') Sound.play('lose'); else Sound.play('done');
+  // en el tablero: corona para quien gana, el rey que pierde se cae (mate) o levanta la bandera; tablas: ½ en los dos reyes
+  const winner = res === 'draw' ? null : res === 'win' ? color : color === 'w' ? 'b' : 'w';
+  G.board.gameEnd({ winner, reason: G.g.in_checkmate() ? 'mate' : resigned ? 'resign' : '', mine: color,
+    label: res === 'win' ? (G.g.in_checkmate() ? 'Jaque mate · ¡Ganaste!' : '¡Ganaste!') : res === 'loss' ? (G.g.in_checkmate() ? 'Jaque mate · Ganó Karen' : 'Ganó Karen') : 'Tablas' });
+  if (res === 'win') setTimeout(() => celebrate(['#e3141b', '#ffffff', '--brass'], 50), 500);
+  setTimeout(() => { if (DU === G) duelResult({ res, why, tier, color, moves, resigned, newBest: rec.newBest, game: rec.D.last[0] }); }, reduceMotion ? 700 : 2300);
 }
 function duelResult({ res, why, tier, color, moves, resigned, newBest, game }) {
   const D = duelData(), root = duelShell('du-result'), T = DUEL_TIERS[tier], open = duelOpenTier();

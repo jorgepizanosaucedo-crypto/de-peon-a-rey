@@ -128,7 +128,9 @@ function normalizeDuel(x) {
 function normalizeState(d) {
   const base = defaultState();
   const st = Object.assign(base, d, { settings: Object.assign(base.settings, d.settings || {}) });
-  if (![12, 16, 18].includes(st.settings.depth)) st.settings.depth = 16;
+  // profundidades del analizador (v2.9: 14/18/22; antes 12/16/18, se conserva la opción elegida)
+  st.settings.depth = { 12: 14, 16: 18 }[st.settings.depth] || st.settings.depth;
+  if (![14, 18, 22].includes(st.settings.depth)) st.settings.depth = 18;
   st.epoch = Number.isFinite(+st.epoch) && +st.epoch > 0 ? Math.min(1e6, Math.floor(+st.epoch)) : 0; // cuenta los reinicios hechos a propósito
   st.games = (st.games || []).filter(g => g.v === 2);
   st.daily = st.daily || {};
@@ -358,15 +360,24 @@ function worldState() {
 function totalStars() { return Object.values(S.levels).reduce((a, b) => a + b, 0); }
 
 // ---------------------------------------------------------------- tablero
+// Tablero: casillas con las piezas dentro, flechas del programa, flechas y círculos que dibujas tú (clic derecho o
+// mantener presionado en el celular) y una capa de efectos (chispas, insignias de jugada, final de partida).
+const ANN_COLORS = { o: '#f0a12e', g: '#3fb56f', r: '#e5493f', b: '#3d8ce0' };
 class Board {
   constructor(host) {
     this.orient = 'w'; this.fen = '8/8/8/8/8/8/8/8 w - - 0 1'; this.interactive = false; this.sel = null; this.targets = []; this.onMove = null;
+    this.ann = { arrows: [], circles: [] }; this.ptok = 0;
     this.wrap = h('div', { class: 'board-wrap' });
     this.el = h('div', { class: 'board', role: 'img', 'aria-label': 'Tablero de ajedrez' });
     this.svg = svgEl('svg', { class: 'arrows', viewBox: '0 0 8 8', 'aria-hidden': 'true' });
-    this.wrap.append(this.el, this.svg); host.append(this.wrap);
+    this.usvg = svgEl('svg', { class: 'arrows user', viewBox: '0 0 8 8', 'aria-hidden': 'true' });
+    this.fx = h('div', { class: 'board-fx', 'aria-hidden': 'true' });
+    this.wrap.append(this.el, this.svg, this.usvg, this.fx); host.append(this.wrap);
     this.build();
     this.el.addEventListener('pointerdown', e => this.down(e));
+    this.el.addEventListener('contextmenu', e => e.preventDefault());
+    // al dibujar con el dedo la página no se desplaza
+    this.el.addEventListener('touchmove', e => { if (this.annDrag && e.cancelable) e.preventDefault(); }, { passive: false });
   }
   build() {
     this.el.textContent = ''; this.sqs = {};
@@ -381,38 +392,73 @@ class Board {
   }
   setPick(fn) { this.pickMode = fn || null; this.el.classList.toggle('picking', !!fn); }
   setInteractive(on) { this.interactive = on; this.el.classList.toggle('interactive', on); if (!on) this.deselect(); }
-  flip(color) { if (color === this.orient) return; this.orient = color; this.build(); this.setPosition(this.fen, { last: this.last }); }
+  flip(color) { if (color === this.orient) return; this.orient = color; this.build(); this.setPosition(this.fen, { last: this.last }); this.drawAnn(); }
+  pieceAt(sq) { return this.sqs[sq] && this.sqs[sq].querySelector('.pc:not(.cap-out)'); }
   setPosition(fen, { last = null, animate = null } = {}) {
-    const prev = parseFen(this.fen);
+    const prev = parseFen(this.fen), prevFen = this.fen;
     this.fen = fen; this.last = last; const map = parseFen(fen);
-    // jugada hacia adelante con captura: la pieza capturada se desvanece debajo de la que llega
-    let capSq = null;
-    if (last && !reduceMotion) {
+    this.ptok++; this.clearFx();
+    if (prevFen.split(' ')[0] !== fen.split(' ')[0]) this.clearAnn();
+    // jugada hacia adelante: la pieza capturada (también al paso) se desvanece debajo de la que llega
+    let capSq = null, castle = null, fwd = false;
+    if (last) {
       const [f, t] = last;
-      if (prev[f] && map[t] && !map[f] && prev[f][0] === map[t][0] && prev[t] && prev[t][0] !== map[t][0]) capSq = t;
+      if (prev[f] && map[t] && !map[f] && prev[f][0] === map[t][0]) {
+        fwd = true;
+        if (prev[t] && prev[t][0] !== map[t][0]) capSq = t;
+        else if (prev[f][1] === 'p' && f[0] !== t[0] && !prev[t]) { const ep = t[0] + f[1]; if (prev[ep] && !map[ep]) capSq = ep; }
+        if (prev[f][1] === 'k' && Math.abs(f.charCodeAt(0) - t.charCodeAt(0)) === 2) {
+          const r = f[1], ks = t[0] === 'g';
+          castle = [(ks ? 'h' : 'a') + r, (ks ? 'f' : 'd') + r];
+        }
+      }
     }
+    const capCode = capSq ? prev[capSq] : null;
+    const born = [];
     for (const [sq, d] of Object.entries(this.sqs)) {
       for (const old of d.querySelectorAll('.pc')) {
-        if (sq === capSq && !old.classList.contains('cap-out')) { old.classList.add('cap-out'); setTimeout(() => old.remove(), 340); }
+        if (sq === capSq && !reduceMotion && !old.classList.contains('cap-out')) { old.classList.add('cap-out'); old.style.animationDelay = animate ? '120ms' : '0ms'; setTimeout(() => old.remove(), 520); }
         else old.remove();
       }
-      if (map[sq]) d.append(pieceSvg(map[sq]));
+      if (map[sq]) { const pc = pieceSvg(map[sq]); d.append(pc); if (!prev[sq] || prev[sq] !== map[sq]) born.push([sq, pc]); }
     }
-    this.clearMarks(['last', 'check', 'sel', 'dot', 'cap', 'good', 'bad', 'hint']);
-    for (const b of this.el.querySelectorAll('.sqb')) b.remove();
+    this.clearMarks(['last', 'check', 'sel', 'dot', 'cap', 'good', 'bad', 'hint', 'drop']);
+    for (const b of this.el.querySelectorAll('.sqb, .sq-glow, .end-tag')) b.remove();
     this.sel = null; this.targets = [];
     if (last) { this.mark(last[0], 'last'); this.mark(last[1], 'last'); }
     const chk = checkSquare(fen); if (chk) this.mark(chk, 'check');
-    if (animate && !reduceMotion) this.animate(animate[0], animate[1]);
+    if (animate && !reduceMotion) {
+      const dur = this.animate(animate[0], animate[1]);
+      if (castle && animate[1] === last[1]) this.animate(castle[0], castle[1]);
+      if (capSq && capCode) setTimeout(() => { if (this.fen === fen) this.shards(capSq, capCode[0]); }, Math.max(60, dur - 90));
+      if (chk) setTimeout(() => { const k = this.pieceAt(chk); if (k && this.fen === fen) k.animate([{ transform: 'none' }, { transform: 'rotate(-9deg)' }, { transform: 'rotate(7deg)' }, { transform: 'rotate(-4deg)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' }); }, dur);
+      // al regresar en el análisis, lo que vuelve a aparecer (la pieza capturada) entra suave
+      const moved = new Set([animate[1], castle ? castle[1] : null]);
+      for (const [sq, pc] of born) if (!moved.has(sq) && !fwd) pc.classList.add('pc-back');
+    } else if (capSq && capCode && !reduceMotion && fwd) this.shards(capSq, capCode[0]);
     this.arrows([]);
   }
+  // la pieza vuela de una casilla a otra: se levanta un poco a medio camino y aterriza con un golpecito
   animate(from, to) {
-    const pc = this.sqs[to] && this.sqs[to].querySelector('.pc:not(.cap-out)'); if (!pc) return;
+    const pc = this.pieceAt(to); if (!pc || !this.sqs[from]) return 0;
     const a = this.sqs[from].getBoundingClientRect(), b = this.sqs[to].getBoundingClientRect();
-    pc.style.transform = `translate(${a.left - b.left}px, ${a.top - b.top}px)`;
-    pc.getBoundingClientRect();
-    pc.classList.add('anim'); pc.style.transform = '';
-    setTimeout(() => pc.classList.remove('anim'), 260);
+    if (!b.width) return 0;
+    const dx = a.left - b.left, dy = a.top - b.top, dist = Math.hypot(dx, dy) / b.width;
+    const dur = Math.round(clamp(150 + dist * 32, 170, 330));
+    if (!pc.animate) return 0;
+    pc.classList.add('flying');
+    const an = pc.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(1)` },
+      { transform: `translate(${dx * .45}px, ${dy * .45}px) scale(1.09)`, offset: .5 },
+      { transform: 'translate(0, 0) scale(1)' }], { duration: dur, easing: 'cubic-bezier(.3, .75, .35, 1)' });
+    const tok = this.ptok;
+    an.onfinish = () => {
+      pc.classList.remove('flying');
+      if (tok !== this.ptok) return;
+      pc.animate([{ transform: 'scale(1.06, .94)' }, { transform: 'none' }], { duration: 140, easing: 'ease-out' });
+      this.ripple(to);
+    };
+    return dur;
   }
   // las piezas entran en ola desde tu lado del tablero al cargar un puzzle nuevo
   intro() {
@@ -422,60 +468,180 @@ class Board {
     clearTimeout(this._introT);
     this._introT = setTimeout(() => pcs.forEach(pc => { pc.classList.remove('pc-in'); pc.style.animationDelay = ''; }), 640);
   }
-  // chispas que salen de una casilla (acierto); big = puzzle resuelto
-  burst(sq, big) {
-    if (reduceMotion || !this.sqs[sq]) return;
+  // ---- efectos (capa encima de las piezas)
+  rel(sq) { // centro y tamaño de una casilla, relativo al tablero
     const a = this.sqs[sq].getBoundingClientRect(), b = this.wrap.getBoundingClientRect();
-    if (!a.width) return;
-    const box = h('div', { class: 'burst' + (big ? ' big' : ''), 'aria-hidden': 'true', style: { left: (a.left - b.left + a.width / 2) + 'px', top: (a.top - b.top + a.height / 2) + 'px' } });
-    const n = big ? 12 : 7;
-    for (let i = 0; i < n; i++) {
-      const r = a.width * (big ? 1.05 : .72) * (0.75 + Math.random() * 0.45);
-      box.append(h('i', { style: { '--a': ((i / n) * 360 + Math.random() * 24) + 'deg', '--r': r + 'px', '--d': Math.round(Math.random() * 70) + 'ms' } }));
+    return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, s: a.width };
+  }
+  clearFx() { clearTimeout(this._endT); this.fx.textContent = ''; this.wrap.classList.remove('end-win', 'end-loss', 'end-draw', 'flash-brilliant', 'flash-great', 'flash-blunder'); }
+  fxAdd(el, ms) { this.fx.append(el); setTimeout(() => { if (el.isConnected) el.remove(); }, ms); return el; }
+  ripple(sq, color) {
+    if (reduceMotion || !this.sqs[sq]) return;
+    const r = this.rel(sq); if (!r.s) return;
+    this.fxAdd(h('span', { class: 'fx-ripple', style: { left: r.x + 'px', top: r.y + 'px', width: r.s + 'px', height: r.s + 'px', '--c': color || 'rgba(255, 255, 255, .7)' } }), 520);
+  }
+  // pedacitos de la pieza capturada
+  shards(sq, color) {
+    if (reduceMotion || !this.sqs[sq]) return;
+    const r = this.rel(sq); if (!r.s) return;
+    const box = h('div', { class: 'fx-shards ' + (color === 'w' ? 'w' : 'b'), style: { left: r.x + 'px', top: r.y + 'px' } });
+    for (let i = 0; i < 9; i++) {
+      const ang = (i / 9) * 360 + Math.random() * 30, d = r.s * (.45 + Math.random() * .4), sz = Math.max(3, r.s * (.07 + Math.random() * .06));
+      box.append(h('i', { style: { '--a': ang + 'deg', '--r': d + 'px', width: sz + 'px', height: sz + 'px', '--rot': (Math.random() * 540 - 270) + 'deg' } }));
     }
-    this.wrap.append(box); setTimeout(() => box.remove(), 900);
+    this.fxAdd(box, 700);
+  }
+  // chispas que salen de una casilla (acierto); big = puzzle resuelto
+  burst(sq, big, cls) {
+    if (reduceMotion || !this.sqs[sq]) return;
+    const r = this.rel(sq); if (!r.s) return;
+    const box = h('div', { class: 'burst' + (big ? ' big' : '') + (cls ? ' ' + cls : ''), style: { left: r.x + 'px', top: r.y + 'px' } });
+    const n = big ? 14 : 8;
+    for (let i = 0; i < n; i++) {
+      const d = r.s * (big ? 1.1 : .75) * (0.75 + Math.random() * 0.45);
+      box.append(h('i', { style: { '--a': ((i / n) * 360 + Math.random() * 24) + 'deg', '--r': d + 'px', '--d': Math.round(Math.random() * 90) + 'ms' } }));
+    }
+    this.fxAdd(box, 1000);
   }
   mark(sq, cls) { if (this.sqs[sq]) this.sqs[sq].classList.add(cls); }
-  badge(sq, text, color) { if (!this.sqs[sq] || !text) return; this.sqs[sq].append(h('span', { class: 'sqb', style: { background: color }, 'aria-hidden': 'true' }, text)); }
+  badge(sq, text, color, cls) {
+    if (!this.sqs[sq] || !text) return null;
+    for (const b of this.sqs[sq].querySelectorAll('.sqb')) b.remove();
+    const b = h('span', { class: 'sqb' + (cls ? ' ' + cls : ''), style: { background: color }, 'aria-hidden': 'true' }, text);
+    this.sqs[sq].append(b); return b;
+  }
+  // Animación de la clase de una jugada del análisis. Brillante y gran jugada: la insignia aparece grande en medio del
+  // tablero con rayos y destellos y vuela a su casilla. Errores: la insignia cae y la casilla late en rojo.
+  classFx(sq, cls, sym, color) {
+    if (!this.sqs[sq]) return;
+    const tok = this.ptok;
+    if (reduceMotion) { this.badge(sq, sym, color, 'cls-' + cls); return; }
+    const glow = h('span', { class: 'sq-glow g-' + cls, style: { '--c': color } }); this.sqs[sq].append(glow);
+    if (cls === 'brilliant' || cls === 'great') {
+      const big = cls === 'brilliant', r = this.rel(sq), W = this.wrap.getBoundingClientRect().width;
+      this.wrap.classList.remove('flash-brilliant', 'flash-great'); void this.wrap.offsetWidth; this.wrap.classList.add('flash-' + cls);
+      const em = h('div', { class: 'cls-emblem e-' + cls, style: { '--c': color, '--tx': (r.x - W / 2) + 'px', '--ty': (r.y - W / 2) + 'px', '--s': String(Math.max(.18, (r.s * .4) / (W * (big ? .34 : .28)))) } },
+        h('div', { class: 'rays' }), h('div', { class: 'disc' }, h('span', null, sym)), h('div', { class: 'shine' }));
+      for (let i = 0; i < (big ? 10 : 6); i++) em.append(h('i', { class: 'spark', style: { '--a': (i * (360 / (big ? 10 : 6)) + Math.random() * 18) + 'deg', '--d': (120 + Math.random() * 160) + 'ms' } }));
+      this.fxAdd(em, big ? 1700 : 1300);
+      setTimeout(() => { if (tok === this.ptok) { this.burst(sq, big, 'b-' + cls); const b = this.badge(sq, sym, color, 'cls-' + cls + ' landed'); void b; } }, big ? 1250 : 900);
+    } else {
+      const b = this.badge(sq, sym, color, 'cls-' + cls + (['blunder', 'mistake', 'miss'].includes(cls) ? ' drop' : ''));
+      if (cls === 'blunder' || cls === 'miss') { this.wrap.classList.remove('flash-blunder'); void this.wrap.offsetWidth; this.wrap.classList.add('flash-blunder'); }
+      if (cls === 'best' || cls === 'excellent') this.burst(sq, false, 'b-best');
+      void b;
+    }
+  }
+  // Final de la partida: corona sobre el rey que gana; el que pierde se cae (mate) o levanta la bandera; tablas: ½ en ambos.
+  // mine: tu color (para el sonido de victoria o derrota). quiet: sin sonido.
+  gameEnd({ winner = null, reason = '', mine = null, quiet = false, label = '' } = {}) {
+    const map = parseFen(this.fen), ks = {};
+    for (const [sq, p] of Object.entries(map)) if (p[1] === 'k') ks[p[0]] = sq;
+    if (!ks.w || !ks.b) return;
+    const tok = this.ptok;
+    this.clearFx(); this.ptok = tok;
+    const tag = (sq, cls, svgId, text) => {
+      const el = h('span', { class: 'end-tag ' + cls }, svgId ? icon(svgId) : null, text ? h('b', null, text) : null);
+      this.sqs[sq].append(el); return el;
+    };
+    for (const old of this.el.querySelectorAll('.end-tag')) old.remove();
+    const res = winner ? (mine ? (winner === mine ? 'win' : 'loss') : 'win') : 'draw';
+    const delay = reduceMotion ? 0 : 160;
+    this._endT = setTimeout(() => {
+      if (tok !== this.ptok) return;
+      if (winner) {
+        const lose = winner === 'w' ? 'b' : 'w';
+        tag(ks[winner], 'crown', 'i-crown');
+        tag(ks[lose], 'fallen ' + (reason === 'mate' ? 'mate' : 'flag'), reason === 'mate' ? null : 'i-flag', reason === 'mate' ? '#' : null);
+        const kpc = this.pieceAt(ks[lose]);
+        if (kpc) kpc.classList.add(reason === 'mate' ? 'k-fall' : 'k-tilt');
+        const wpc = this.pieceAt(ks[winner]); if (wpc) wpc.classList.add('k-win');
+        if (!reduceMotion) { this.burst(ks[winner], true, 'b-crown'); }
+      } else {
+        tag(ks.w, 'half', null, '½'); tag(ks.b, 'half', null, '½');
+      }
+      this.wrap.classList.add('end-' + res);
+      if (label) this.fxAdd(h('div', { class: 'end-banner ' + res }, label), 60000);
+      if (!quiet) Sound.play(res === 'draw' ? 'gameDraw' : mine && res === 'loss' ? 'gameLose' : 'gameWin');
+    }, delay);
+  }
   clearMarks(list) { for (const d of Object.values(this.sqs)) d.classList.remove(...list); }
   shake() { this.el.classList.remove('shake'); void this.el.offsetWidth; this.el.classList.add('shake'); }
+  // ---- casilla bajo el puntero (por geometría: sirve aunque el dedo esté sobre una flecha o un efecto)
+  sqAt(x, y) {
+    const r = this.el.getBoundingClientRect(); if (!r.width) return null;
+    const c = Math.floor(((x - r.left) / r.width) * 8), rr = Math.floor(((y - r.top) / r.height) * 8);
+    if (c < 0 || c > 7 || rr < 0 || rr > 7) return null;
+    const file = this.orient === 'w' ? c : 7 - c, rank = this.orient === 'w' ? 7 - rr : rr;
+    return 'abcdefgh'[file] + (rank + 1);
+  }
   down(e) {
-    if (this.pickMode) { const sqEl = e.target.closest('.sq'); if (sqEl) { e.preventDefault(); this.pickMode(sqEl.dataset.sq); } return; }
+    // clic derecho: flechas y círculos
+    if (e.button === 2 || (e.pointerType === 'mouse' && e.button !== 0)) { if (e.button === 2) { e.preventDefault(); this.annStart(e); } return; }
+    clearTimeout(this._lp);
+    // mantener presionado con el dedo (sin moverlo) también dibuja
+    if (e.pointerType !== 'mouse') {
+      const sx = e.clientX, sy = e.clientY, id = e.pointerId;
+      const cancel = ev => {
+        if (ev.pointerId !== id || (ev.type === 'pointermove' && Math.hypot(ev.clientX - sx, ev.clientY - sy) <= 9)) return;
+        stop(); if (ev.type === 'pointerup' && !this.sel) this.clearAnn(); // un toque corto borra tus flechas
+      };
+      const stop = () => { clearTimeout(this._lp); window.removeEventListener('pointermove', cancel); window.removeEventListener('pointerup', cancel); window.removeEventListener('pointercancel', cancel); };
+      window.addEventListener('pointermove', cancel); window.addEventListener('pointerup', cancel); window.addEventListener('pointercancel', cancel);
+      this._lp = setTimeout(() => { stop(); if (this._dragCancel) this._dragCancel(); this.deselect(); haptic(12); this.annStart(e, true); }, 430);
+    } else if (this.ann.arrows.length || this.ann.circles.length) this.clearAnn();
+    if (this.pickMode) { const sq = this.sqAt(e.clientX, e.clientY); if (sq) { e.preventDefault(); this.pickMode(sq); } return; }
     if (!this.interactive) return;
-    const sqEl = e.target.closest('.sq'); if (!sqEl) return;
-    const sq = sqEl.dataset.sq; const map = parseFen(this.fen); const p = map[sq]; const turn = this.fen.split(' ')[1];
-    if (this.sel && this.targets.includes(sq)) { e.preventDefault(); this.tryMove(this.sel, sq); return; }
-    if (p && p[0] === turn) { e.preventDefault(); this.select(sq); this.startDrag(e, sq); }
+    const sq = this.sqAt(e.clientX, e.clientY); if (!sq) return;
+    const map = parseFen(this.fen); const p = map[sq]; const turn = this.fen.split(' ')[1];
+    if (this.sel && this.targets.includes(sq)) { e.preventDefault(); clearTimeout(this._lp); if (e.pointerType !== 'mouse') this.clearAnn(); this.tryMove(this.sel, sq); return; }
+    if (p && p[0] === turn) { e.preventDefault(); if (this.sel !== sq) Sound.play('select'); this.select(sq); this.startDrag(e, sq); }
     else this.deselect();
   }
   select(sq) {
     this.deselect(); this.sel = sq; this.mark(sq, 'sel');
+    const pc = this.pieceAt(sq); if (pc) pc.classList.add('lift');
     const g = new Chess(this.fen);
     this.targets = [...new Set(g.moves({ square: sq, verbose: true }).map(m => m.to))];
     const map = parseFen(this.fen);
     for (const t of this.targets) this.mark(t, map[t] ? 'cap' : 'dot');
   }
-  deselect() { this.sel = null; this.targets = []; this.clearMarks(['sel', 'dot', 'cap']); }
+  deselect() {
+    if (this.sel) { const pc = this.pieceAt(this.sel); if (pc) pc.classList.remove('lift'); }
+    this.sel = null; this.targets = []; this.clearMarks(['sel', 'dot', 'cap', 'drop']);
+  }
   startDrag(e, sq) {
-    const pc = this.sqs[sq].querySelector('.pc:not(.cap-out)'); if (!pc) return;
+    const pc = this.pieceAt(sq); if (!pc) return;
     const size = this.sqs[sq].getBoundingClientRect().width;
-    const sx = e.clientX, sy = e.clientY; let dragging = false, ghost = null;
+    const sx = e.clientX, sy = e.clientY; let dragging = false, ghost = null, over = null;
     const move = ev => {
       if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
-        dragging = true; ghost = pc.cloneNode(true); ghost.classList.add('drag');
+        dragging = true; clearTimeout(this._lp);
+        ghost = pc.cloneNode(true); ghost.classList.remove('lift', 'flying'); ghost.classList.add('drag');
         Object.assign(ghost.style, { width: size + 'px', height: size + 'px', inset: 'auto' });
-        document.body.append(ghost); pc.style.opacity = '.25';
+        document.body.append(ghost); pc.style.opacity = '.22';
       }
-      if (dragging) { ghost.style.left = (ev.clientX - size / 2) + 'px'; ghost.style.top = (ev.clientY - size / 2) + 'px'; }
+      if (dragging) {
+        ghost.style.left = (ev.clientX - size / 2) + 'px'; ghost.style.top = (ev.clientY - size * .62) + 'px';
+        const t = this.sqAt(ev.clientX, ev.clientY);
+        if (t !== over) { if (over && this.sqs[over]) this.sqs[over].classList.remove('drop'); over = t; if (t && t !== sq && this.sqs[t]) this.sqs[t].classList.add('drop'); }
+      }
     };
+    const end = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); this._dragCancel = null; if (over && this.sqs[over]) this.sqs[over].classList.remove('drop'); };
     const up = ev => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      end();
       if (!dragging) return;
       ghost.remove(); pc.style.opacity = '';
-      const el = document.elementFromPoint(ev.clientX, ev.clientY);
-      const t = el && el.closest ? el.closest('.sq') : null;
-      if (t && this.el.contains(t) && t.dataset.sq !== sq && this.targets.includes(t.dataset.sq)) this.tryMove(sq, t.dataset.sq, true);
+      const t = this.sqAt(ev.clientX, ev.clientY);
+      if (t && t !== sq && this.targets.includes(t)) { pc.classList.remove('lift'); this.tryMove(sq, t, true); return; }
+      // la pieza regresa a su casilla
+      if (!reduceMotion && pc.animate) {
+        const b = this.sqs[sq].getBoundingClientRect();
+        pc.animate([{ transform: `translate(${ev.clientX - b.left - b.width / 2}px, ${ev.clientY - b.top - b.height / 2}px) scale(1.1)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3, .8, .3, 1)' });
+      }
+      if (t && t !== sq) Sound.play('nope');
     };
+    this._dragCancel = () => { end(); if (ghost) ghost.remove(); pc.style.opacity = ''; dragging = false; };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   }
   async tryMove(from, to, dragged) {
@@ -502,18 +668,66 @@ class Board {
     const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1;
     return this.orient === 'w' ? [f + .5, 7 - r + .5] : [7 - f + .5, r + .5];
   }
+  // una flecha (las del caballo doblan en L), en coordenadas de casilla
+  arrowEl(from, to, color, { width = .2, op = .82, cls = '' } = {}) {
+    const [x1, y1] = this.center(from), [x2, y2] = this.center(to);
+    const dx = x2 - x1, dy = y2 - y1, knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+    const pts = knight ? (Math.abs(dy) === 2 ? [[x1, y1], [x1, y2], [x2, y2]] : [[x1, y1], [x2, y1], [x2, y2]]) : [[x1, y1], [x2, y2]];
+    const [px, py] = pts[pts.length - 2], len = Math.hypot(x2 - px, y2 - py) || 1, ux = (x2 - px) / len, uy = (y2 - py) / len;
+    const hl = width * 2.3, hw = width * 1.45, ex = x2 - ux * .12, ey = y2 - uy * .12, bx = ex - ux * hl, by = ey - uy * hl;
+    const [sx0, sy0] = pts[0], [nx, ny] = pts[1], l0 = Math.hypot(nx - sx0, ny - sy0) || 1, start = knight ? 0 : .18;
+    const body = [[sx0 + (nx - sx0) / l0 * start, sy0 + (ny - sy0) / l0 * start], ...pts.slice(1, -1), [bx + ux * .02, by + uy * .02]];
+    const g = svgEl('g', { opacity: String(op), class: 'arw' + (cls ? ' ' + cls : '') });
+    g.append(svgEl('path', { d: 'M' + body.map(p => p.map(v => +v.toFixed(3)).join(' ')).join(' L'), stroke: color, 'stroke-width': String(width), 'stroke-linecap': knight ? 'round' : 'butt', 'stroke-linejoin': 'round', fill: 'none', pathLength: '1' }));
+    g.append(svgEl('polygon', { points: `${ex},${ey} ${bx - uy * hw},${by + ux * hw} ${bx + uy * hw},${by - ux * hw}`, fill: color }));
+    return g;
+  }
   arrows(list) {
     this.svg.textContent = '';
-    for (const a of list) {
-      const [x1, y1] = this.center(a.from), [x2, y2] = this.center(a.to);
-      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
-      const hl = .42, hw = .26, ex = x2 - ux * .18, ey = y2 - uy * .18, bx = ex - ux * hl, by = ey - uy * hl;
-      const g = svgEl('g', { opacity: '.85' });
-      g.append(svgEl('line', { x1: x1 + ux * .1, y1: y1 + uy * .1, x2: bx, y2: by, stroke: a.color, 'stroke-width': '.17', 'stroke-linecap': 'round' }));
-      g.append(svgEl('polygon', { points: `${ex},${ey} ${bx - uy * hw},${by + ux * hw} ${bx + uy * hw},${by - ux * hw}`, fill: a.color }));
-      this.svg.append(g);
-    }
+    for (const a of list) if (a && a.from && a.to && a.from !== a.to) this.svg.append(this.arrowEl(a.from, a.to, a.color, { cls: reduceMotion ? '' : 'draw' }));
   }
+  // ---- flechas y círculos tuyos (como en Chess.com): clic derecho y arrastrar; Mayús = verde, Ctrl = rojo, Alt = azul
+  annColor(e) { return e.shiftKey ? 'g' : (e.ctrlKey || e.metaKey) ? 'r' : e.altKey ? 'b' : 'o'; }
+  annStart(e, touch) {
+    const from = this.sqAt(e.clientX, e.clientY); if (!from) return;
+    const col = touch ? 'o' : this.annColor(e);
+    this.annDrag = { from, to: from, col };
+    const prevG = svgEl('g', { class: 'ann-prev' }); this.usvg.append(prevG);
+    const ring = h('span', { class: 'ann-start' }); this.sqs[from].append(ring);
+    const draw = () => {
+      prevG.textContent = '';
+      const d = this.annDrag; if (!d) return;
+      if (d.to && d.to !== d.from) prevG.append(this.arrowEl(d.from, d.to, ANN_COLORS[d.col], { width: .19, op: .55 }));
+    };
+    const move = ev => { const t = this.sqAt(ev.clientX, ev.clientY); if (this.annDrag && t && t !== this.annDrag.to) { this.annDrag.to = t; draw(); } };
+    const up = ev => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      prevG.remove(); ring.remove();
+      const d = this.annDrag; this.annDrag = null; if (!d || ev.type === 'pointercancel') return;
+      const to = this.sqAt(ev.clientX, ev.clientY) || d.to;
+      if (to === d.from) {
+        const k = this.ann.circles.findIndex(c => c.sq === to);
+        if (k >= 0 && this.ann.circles[k].col === d.col) this.ann.circles.splice(k, 1);
+        else { if (k >= 0) this.ann.circles.splice(k, 1); this.ann.circles.push({ sq: to, col: d.col }); }
+      } else {
+        const k = this.ann.arrows.findIndex(a => a.from === d.from && a.to === to);
+        if (k >= 0 && this.ann.arrows[k].col === d.col) this.ann.arrows.splice(k, 1);
+        else { if (k >= 0) this.ann.arrows.splice(k, 1); this.ann.arrows.push({ from: d.from, to, col: d.col }); }
+      }
+      Sound.play('arrow');
+      this.drawAnn(true);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  }
+  drawAnn(fresh) {
+    this.usvg.textContent = '';
+    for (const c of this.ann.circles) {
+      const [x, y] = this.center(c.sq);
+      this.usvg.append(svgEl('circle', { cx: x, cy: y, r: .44, fill: 'none', stroke: ANN_COLORS[c.col], 'stroke-width': .075, opacity: .85, class: fresh ? 'ann-pop' : '' }));
+    }
+    for (const a of this.ann.arrows) this.usvg.append(this.arrowEl(a.from, a.to, ANN_COLORS[a.col], { width: .19, op: .8 }));
+  }
+  clearAnn() { if (!this.ann.arrows.length && !this.ann.circles.length) return; this.ann = { arrows: [], circles: [] }; this.drawAnn(); }
 }
 
 // ---------------------------------------------------------------- motor
@@ -546,13 +760,14 @@ class Engine {
       w.postMessage('uci');
     });
   }
-  analyze(fen, depth, multipv = 1) {
-    const run = () => this._analyze(fen, depth, multipv);
+  analyze(fen, depth, multipv = 1, only = null) {
+    const run = () => this._analyze(fen, depth, multipv, only);
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});
     return p;
   }
-  _analyze(fen, depth, multipv) {
+  // only: una jugada UCI; el motor busca solo esa jugada desde la misma posición (para medir la jugada hecha con la misma vara que la mejor)
+  _analyze(fen, depth, multipv, only) {
     // posiciones terminales: sin motor
     const g = new Chess(fen);
     if (g.game_over()) {
@@ -582,7 +797,7 @@ class Engine {
       this.listeners.push(fn);
       this.w.postMessage('setoption name MultiPV value ' + multipv);
       this.w.postMessage('position fen ' + fen);
-      this.w.postMessage('go depth ' + depth);
+      this.w.postMessage('go depth ' + depth + (only && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(only) ? ' searchmoves ' + only : ''));
     });
   }
   // Juega con fuerza limitada (UCI_Elo) y vuelve a la fuerza completa en cuanto responde, para que el analizador
@@ -618,7 +833,7 @@ class Engine {
   newGame() { if (this.w) { this.w.postMessage('ucinewgame'); this.w.postMessage('isready'); } }
 }
 const engine = new Engine();
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
 
 // ---------------------------------------------------------------- sonido y celebraciones
 // Sonidos sintetizados con Web Audio: no hay archivos que descargar y funcionan sin conexión.
@@ -702,6 +917,42 @@ const Sound = {
           o.connect(f); f.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.05); break;
         }
         case 'pop': this.tone(t, 520, 0.12, 0.05, 'sine', 990); break;
+        // ---- tablero: tomar una pieza, dibujar una flecha
+        case 'select': this.click(t, 2600, 0.12); break;
+        case 'arrow': this.tone(t, 1250, 0.06, 0.03, 'sine', 1700); this.click(t, 3200, 0.05); break;
+        // ---- análisis: la insignia de cada clase de jugada
+        case 'brilliantFx': { // destello que sube, campanitas en mi mayor y un "ding" cuando la insignia llega a su casilla
+          this.noiseSweep(t, 0.42, 900, 9500, 0.035, 'bandpass', 1.6, true);
+          [164.8, 207.7, 246.9].forEach(f => this.tone(t + 0.05, f, 1.3, 0.022, 'triangle'));
+          [1318.5, 1661.2, 1975.5, 2637].forEach((f, i) => { this.tone(t + 0.3 + i * 0.075, f, 0.55, 0.05, 'sine'); this.tone(t + 0.3 + i * 0.075, f * 2.01, 0.25, 0.012, 'sine'); });
+          for (let k = 0; k < 9; k++) this.tone(t + 0.62 + k * 0.045 + Math.random() * 0.02, 3000 + Math.random() * 2600, 0.12, 0.012, 'sine');
+          this.tone(t + 1.25, 2637, 0.6, 0.05, 'sine'); this.tone(t + 1.25, 3951, 0.35, 0.016, 'sine'); this.click(t + 1.24, 2400, 0.18);
+          break;
+        }
+        case 'greatFx':
+          this.noiseSweep(t, 0.3, 1200, 7000, 0.025, 'bandpass', 1.6, true);
+          [1174.7, 1568].forEach((f, i) => { this.tone(t + 0.22 + i * 0.09, f, 0.4, 0.05, 'sine'); this.tone(t + 0.22 + i * 0.09, f * 2, 0.16, 0.012, 'sine'); });
+          this.tone(t + 0.9, 2349, 0.45, 0.04, 'sine'); this.click(t + 0.89, 2400, 0.14);
+          break;
+        case 'blunderFx': this.click(t, 420, 0.28); this.tone(t + 0.04, 330, 0.26, 0.075, 'triangle', 262); this.tone(t + 0.27, 247, 0.5, 0.075, 'triangle', 175); this.tone(t + 0.27, 123, 0.5, 0.05, 'sine', 90); break;
+        case 'mistakeFx': this.tone(t, 440, 0.28, 0.1, 'triangle', 330); break;
+        case 'missFx': this.tone(t, 523, 0.16, 0.09, 'triangle', 466); this.tone(t + 0.14, 392, 0.3, 0.09, 'triangle', 349); break;
+        case 'inaccFx': this.tone(t, 660, 0.16, 0.03, 'triangle', 600); break;
+        // ---- final de la partida
+        case 'gameWin':
+          [523.3, 659.3, 784, 1046.5].forEach((f, i) => this.brass(t + i * 0.085, f, 0.2, 0.032, 2800));
+          [523.3, 659.3, 784, 1046.5].forEach(f => this.brass(t + 0.38, f, 1.1, 0.026, 3200));
+          [2093, 2637, 3136].forEach((f, i) => this.tone(t + 0.42 + i * 0.06, f, 0.7, 0.016, 'sine'));
+          this.noiseSweep(t + 0.36, 1.1, 9000, 6000, 0.03, 'highpass', 0.7);
+          break;
+        case 'gameLose':
+          [392, 349.2, 311.1].forEach((f, i) => this.tone(t + i * 0.22, f, 0.3, 0.07, 'triangle'));
+          this.tone(t + 0.66, 261.6, 0.9, 0.07, 'triangle', 247); this.tone(t + 0.66, 130.8, 0.9, 0.05, 'sine');
+          break;
+        case 'gameDraw':
+          [523.3, 659.3].forEach(f => this.tone(t, f, 0.4, 0.045, 'triangle'));
+          [493.9, 587.3].forEach(f => this.tone(t + 0.3, f, 0.7, 0.045, 'triangle'));
+          break;
         case 'nope': this.tone(t, 300, 0.09, 0.05, 'triangle', 240); this.tone(t + 0.08, 240, 0.12, 0.045, 'triangle', 200); break;
         // modo infinito: perder y recuperar corazón, subir de nivel y la racha que sube de tono con cada acierto
         case 'heartloss': this.tone(t, 523, 0.16, 0.07, 'triangle', 392); this.tone(t + 0.12, 330, 0.3, 0.07, 'triangle', 247); break;
@@ -2400,6 +2651,8 @@ function puzzleSolved(extra) {
     else if (session.hideTheme) sub += ' Tema: ' + p.themes.map(x => THEME_ES[x]).filter(Boolean).join(', ') + '.';
     setStatus('ok', clean ? '¡Correcto!' : 'Resuelto', sub, st.solver);
   }
+  // si la solución termina en mate, el rey rival se cae y el tuyo se lleva la corona
+  if (game && p.type !== 'threat' && game.in_checkmate()) board.gameEnd({ winner: st.solver, reason: 'mate', mine: st.solver, quiet: true });
   if (board.last) { board.mark(board.last[1], 'good'); board.burst(board.last[1], true); }
   Sound.play('correct', 0.12); haptic(18);
   record(sc);
@@ -2597,7 +2850,8 @@ function finishInfinite() {
 
 // ---------------------------------------------------------------- analizador
 let AZ = { view: 'home', list: [], fetchErr: null, loading: false, analysis: null, idx: 0, running: null, pasteColor: 'auto', cache: {} };
-const DEPTHS = [[12, 'Rápido'], [16, 'Normal'], [18, 'Profundo']];
+const DEPTHS = [[14, 'Rápido'], [18, 'Normal'], [22, 'Profundo']];
+const AN_VER = 3; // versión del análisis: las partidas guardadas con una versión anterior se vuelven a revisar
 
 // Clasificación de jugadas (estilo Chess.com, umbrales en % de probabilidad de ganar)
 const CLS = {
@@ -2666,22 +2920,65 @@ function enPriseLoss(map, sq) {
   const minAtk = Math.min(...atk.map(s => VAL[map[s][1]]));
   return Math.max(0, v - minAtk);
 }
-function isSacrifice(A, i, color) {
-  const mb = parseFen(A.fens[i]), ma = parseFen(A.fens[i + 1]); const u = A.ucis[i];
-  const captured = mb[u.slice(2, 4)] ? VAL[mb[u.slice(2, 4)][1]] : 0;
-  let risk = 0;
-  for (const [sq, p] of Object.entries(ma)) {
-    if (p[0] !== color || p[1] === 'p' || p[1] === 'k') continue;
-    const after = enPriseLoss(ma, sq);
-    const before = sq === u.slice(2, 4) ? 0 : (mb[sq] === p ? enPriseLoss(mb, sq) : 0);
-    risk = Math.max(risk, after - before);
+// Intercambio en una casilla (SEE) con jugadas legales (respeta clavadas y piezas que se descubren detrás):
+// material que gana el bando que mueve si empieza a capturar en `sq` y sigue mientras le convenga.
+const SEE_ORDER = { p: 1, n: 3, b: 3.1, r: 5, q: 9, k: 100 };
+function seeOn(g, sq, depth = 0) {
+  if (depth > 14) return 0;
+  const caps = g.moves({ verbose: true }).filter(m => m.to === sq && m.captured && m.captured !== 'k');
+  if (!caps.length) return 0;
+  let m = caps[0]; for (const x of caps) if (SEE_ORDER[x.piece] < SEE_ORDER[m.piece]) m = x;
+  const gain = VAL[m.captured] + (m.promotion ? VAL[m.promotion] - 1 : 0);
+  g.move(m); const back = seeOn(g, sq, depth + 1); g.undo();
+  return Math.max(0, gain - back);
+}
+// piezas (no peones ni rey) de `color` que el rival podría ganar ahora mismo
+function unsafePieces(fen, color) {
+  const f = fen.split(' '), opp = color === 'w' ? 'b' : 'w';
+  if (f[1] !== opp) { f[1] = opp; f[3] = '-'; }
+  let g; try { g = new Chess(f.join(' ')); } catch (e) { return []; }
+  const out = [], hit = new Set(g.moves({ verbose: true }).filter(m => m.captured).map(m => m.to)); // solo las casillas que el rival puede capturar
+  for (const [sq, p] of Object.entries(parseFen(fen))) {
+    if (p[0] !== color || p[1] === 'p' || p[1] === 'k' || !hit.has(sq)) continue;
+    const v = seeOn(g, sq); if (v >= 1) out.push({ sq, p, v });
   }
-  return risk - captured >= 1;
+  return out;
+}
+// Sacrificio (como lo entiende Chess.com): después de tu jugada queda al menos una pieza tuya que el rival puede ganar,
+// no salvaste ninguna de las que ya colgaban y lo que arriesgas vale más que lo que capturaste.
+// Cuenta tanto entregar la pieza que mueves (Ab5+ con el peón de a6 atacando) como dejar otra colgada a propósito (g3 dejando el caballo de d4).
+function isSacrifice(A, i, color) {
+  const fb = A.fens[i], fa = A.fens[i + 1];
+  if (new Chess(fb).in_check()) return false;
+  const mv = new Chess(fb).move(uciObj(A.ucis[i])); if (!mv || mv.promotion) return false;
+  const before = unsafePieces(fb, color), after = unsafePieces(fa, color);
+  if (!after.length || after.length < before.length) return false;
+  const captured = mv.captured ? VAL[mv.captured] : 0;
+  const risk = Math.max(...after.map(x => x.v));
+  if (risk - captured < 1) return false;
+  // Contraataque, no sacrificio: si el rival toma la pieza y aun así tú ganas de vuelta lo mismo o más con una amenaza
+  // que ya tenías (…a6 contra el caballo de b5 mientras te atacan el de c4), es un cambio. Con jaque no cuenta:
+  // el rival no tuvo opción (Ab5+ que descubre el ataque a la dama sí es brillante).
+  const ga = new Chess(fa), opp = color === 'w' ? 'b' : 'w';
+  if (!ga.in_check()) {
+    const top = after.reduce((a, b) => (b.v > a.v ? b : a));
+    const caps = ga.moves({ verbose: true }).filter(m => m.to === top.sq && m.captured);
+    if (caps.length) {
+      let m = caps[0]; for (const x of caps) if (SEE_ORDER[x.piece] < SEE_ORDER[m.piece]) m = x;
+      ga.move(m);
+      if (unsafePieces(ga.fen(), opp).some(x => x.v >= top.v - 1)) return false;
+    }
+  }
+  // una pieza que ya colgaba y sigue colgando solo cuenta la primera vez (no en cada jugada mientras siga ahí)
+  const same = after.every(x => before.some(y => y.sq === x.sq && y.p === x.p));
+  if (same && i >= 2 && A.cls[i - 2] === 'brilliant') return false;
+  return true;
 }
 function isTrivialOnlyMove(A, i, prevErr) {
   const u = A.ucis[i], g = new Chess(A.fens[i]);
   if (g.in_check()) return true;
-  if (i > 0) { const pu = A.ucis[i - 1]; const pm = parseFen(A.fens[i - 1]); if (pm[pu.slice(2, 4)] && pu.slice(2, 4) === u.slice(2, 4)) return true; } // recaptura
+  // recaptura: normal en un cambio, salvo que castigue un error del rival (Chess.com la marca como "!")
+  if (i > 0 && !prevErr) { const pu = A.ucis[i - 1]; const pm = parseFen(A.fens[i - 1]); if (pm[pu.slice(2, 4)] && pu.slice(2, 4) === u.slice(2, 4)) return true; }
   const mb = parseFen(A.fens[i]); if (enPriseLoss(mb, u.slice(0, 2)) >= 2 && !mb[u.slice(2, 4)]) return true; // salvar una pieza atacada
   // capturar una pieza que ya colgaba es trivial, salvo que castigue un error del rival (Chess.com lo marca como "!")
   if (!prevErr && mb[u.slice(2, 4)] && enPriseLoss(mb, u.slice(2, 4)) >= 2) return true;
@@ -2862,11 +3159,11 @@ async function openGame(g) {
   // una partida que Karen acaba de revisar en el diagnóstico se abre al instante (queda en memoria)
   const mem = AZ.cache[g.id];
   if (mem && mem.done) { AZ.analysis = mem; AZ.idx = 0; AZ.view = 'analysis'; return renderAnalyze(); }
-  const prev = S.games.find(x => x.v === 2 && x.id === g.id && x.depth >= S.settings.depth);
+  const prev = S.games.find(x => x.v === 2 && x.av === AN_VER && x.id === g.id && x.depth >= S.settings.depth);
   if (prev) { AZ.analysis = hydrate(prev); AZ.idx = 0; AZ.view = 'analysis'; return renderAnalyze(); }
-  const base = hydrate({ v: 2, id: g.id, pgn: stripComments(g.pgn), userColor: g.userColor, opp: g.opp, oppRating: g.oppRating, userResult: g.userResult, timeClass: g.timeClass, date: g.date, depth: S.settings.depth });
+  const base = hydrate({ v: 2, av: AN_VER, id: g.id, pgn: stripComments(g.pgn), userColor: g.userColor, opp: g.opp, oppRating: g.oppRating, userResult: g.userResult, timeClass: g.timeClass, date: g.date, depth: S.settings.depth });
   if (!base || !base.ucis.length) { toast('No pude leer esa partida.'); return; }
-  const A = Object.assign(base, { cps: [], best: [], cps2: [], pvs: [], done: false });
+  const A = Object.assign(base, { cps: [], best: [], cps2: [], pvs: [], pcs: [], done: false });
   AZ.analysis = A; AZ.idx = 0; AZ.view = 'analysis';
   const token = {}; AZ.running = token;
   renderAnalyze();
@@ -2874,10 +3171,24 @@ async function openGame(g) {
   try { await engine.init(); }
   catch (e) { AZ.running = null; A.error = 'No se pudo iniciar Stockfish en este navegador. Prueba con Chrome, Edge, Firefox o Safari actualizados.'; return renderAnalyze(); }
   const t0 = Date.now();
+  const lines = [];
   for (let i = 0; i < A.fens.length; i++) {
     if (AZ.running !== token) return;
     const ev = await engine.analyze(A.fens[i], A.depth, 2);
-    A.cps[i] = Math.round(ev.cp); A.best[i] = ev.best; A.cps2[i] = ev.cp2 == null ? null : Math.round(ev.cp2); A.pvs[i] = pvStr(ev.pv);
+    A.cps[i] = Math.round(ev.cp); A.best[i] = ev.best; A.cps2[i] = ev.cp2 == null ? null : Math.round(ev.cp2); A.pvs[i] = pvStr(ev.pv); lines[i] = ev.lines || [];
+    // La jugada hecha se mide desde la misma posición que la mejor (si no salió entre las dos primeras líneas del motor,
+    // se busca solo esa jugada). Así una jugada casi igual de buena no pierde puntos por el "ruido" entre dos búsquedas.
+    if (i > 0) {
+      const k = i - 1, u = A.ucis[k], sgn = A.fens[k].split(' ')[1] === 'w' ? 1 : -1;
+      const hit = lines[k].find(l => l.pv && l.pv[0] === u);
+      if (u === A.best[k]) A.pcs[k] = A.cps[k];
+      else if (hit) A.pcs[k] = Math.round(hit.cp);
+      else if (wp(sgn * A.cps[k]) - wp(sgn * A.cps[i]) > 1) {
+        const r = await engine.analyze(A.fens[k], A.depth, 1, u);
+        if (AZ.running !== token) return;
+        A.pcs[k] = Math.round(r.cp);
+      } else A.pcs[k] = null;
+    }
     updateProgress(i + 1, A.fens.length, Date.now() - t0);
   }
   await loadOpenings();
@@ -2936,8 +3247,12 @@ function classifyAnalysis(A) {
   let inBook = !!OPENINGS; A.opening = null;
   for (let i = 0; i < n; i++) {
     const color = A.fens[i].split(' ')[1]; const sgn = color === 'w' ? 1 : -1;
-    const wb = wp(sgn * A.cps[i]), wa = wp(sgn * A.cps[i + 1]);
     const isBest = A.ucis[i] === A.best[i];
+    const wb = wp(sgn * A.cps[i]);
+    // la jugada hecha: lo que vale la posición después (búsqueda del rival) o, si es mejor, lo que vale buscada desde la misma
+    // posición que la mejor (A.pcs). Se queda la más favorable para no castigar el "ruido" del motor.
+    const pc = A.pcs && A.pcs[i] != null ? wp(sgn * A.pcs[i]) : null;
+    const wa = isBest ? Math.max(wb, wp(sgn * A.cps[i + 1])) : Math.max(wp(sgn * A.cps[i + 1]), pc == null ? -1 : pc);
     const prevErr = i > 0 && ['mistake', 'blunder', 'miss'].includes(A.cls[i - 1]);
     const drop = isBest ? 0 : Math.max(0, wb - wa);
     accs[i] = clamp(103.1668100711649 * Math.exp(-0.04354415386753951 * drop) - 3.166924740191411 + 1, 0, 100);
@@ -2955,7 +3270,7 @@ function classifyAnalysis(A) {
       // Si además empeoraste la posición, cuenta como error o error grave (igual que Chess.com).
       if (c && c !== 'forced' && drop >= 10 && prevErr && wb >= 60 && wa >= wp(sgn * A.cps[i - 1]) - 5) c = 'miss';
       if (!c) {
-        if ((isBest || drop <= 2) && wa >= 50 && wb <= 97 && isSacrifice(A, i, color)) c = 'brilliant';
+        if ((isBest || drop < 3) && wa >= 45 && wb <= 97 && isSacrifice(A, i, color)) c = 'brilliant';
         else if (isBest && A.cps2[i] != null && wb - wp(sgn * A.cps2[i]) >= 15 && wb > 8 && wb <= 92 && !isTrivialOnlyMove(A, i, prevErr)) c = 'great';
         else if (isBest || drop <= 1) c = 'best';
         else if (drop < 2.5) c = 'excellent';
@@ -3029,13 +3344,23 @@ function renderAnalysis(root) {
   grid.append(left, azCoachBox(), right); root.append(grid);
 
   // izquierda: tablero y navegación; Karen comenta debajo (en pantallas anchas, junto al tablero)
-  const host = h('div', { class: 'az-board' }); left.append(host);
-  azBoard = new Board(host); azBoard.flip(A.userColor);
+  // barra de evaluación a la izquierda del tablero (las blancas del lado de las blancas)
+  const host = h('div', { class: 'az-board' }), bh = h('div', { class: 'az-bh' });
+  AZ.evalEl = h('div', { class: 'evalbar' + (A.userColor === 'b' ? ' flip' : ''), role: 'img', 'aria-label': 'Evaluación' }, h('div', { class: 'fill' }), h('span', { class: 'lbl' }));
+  host.append(AZ.evalEl, bh);
+  // franjas de jugadores (como en Chess.com): arriba tu rival, abajo tú, con lo que cada quien ha capturado
+  const oc = A.userColor === 'w' ? 'b' : 'w';
+  AZ.strips = { [oc]: azStrip(A.opp || 'Rival', A.oppRating, oc), [A.userColor]: azStrip((S.profile && S.profile.name) || 'Tú', null, A.userColor, true) };
+  left.append(AZ.strips[oc], host, AZ.strips[A.userColor]);
+  azBoard = new Board(bh); azBoard.flip(A.userColor);
+  azStop();
+  AZ.playBtn = h('button', { class: 'btn play', 'aria-label': 'Reproducir la partida', title: 'Reproducir (espacio)', onclick: () => azTogglePlay() }, icon('i-play'));
   left.append(h('div', { class: 'navrow' },
-    h('button', { class: 'btn', 'aria-label': 'Inicio', onclick: () => goto(0) }, '⏮'),
-    h('button', { class: 'btn', 'aria-label': 'Jugada anterior', onclick: () => goto(AZ.idx - 1) }, '◀'),
-    h('button', { class: 'btn', 'aria-label': 'Jugada siguiente', onclick: () => goto(AZ.idx + 1) }, '▶'),
-    h('button', { class: 'btn', 'aria-label': 'Final', onclick: () => goto(A.ucis.length) }, '⏭')));
+    h('button', { class: 'btn', 'aria-label': 'Inicio', title: 'Inicio', onclick: () => goto(0) }, icon('i-first')),
+    h('button', { class: 'btn', 'aria-label': 'Jugada anterior', title: 'Anterior (←)', onclick: () => goto(AZ.idx - 1) }, icon('i-prev')),
+    AZ.playBtn,
+    h('button', { class: 'btn', 'aria-label': 'Jugada siguiente', title: 'Siguiente (→)', onclick: () => goto(AZ.idx + 1) }, icon('i-next')),
+    h('button', { class: 'btn', 'aria-label': 'Final', title: 'Final', onclick: () => goto(A.ucis.length) }, icon('i-last'))));
 
   // derecha: resumen
   if (A.opening) right.append(h('div', { class: 'opening' }, h('span', { class: 'section-title' }, 'Apertura'), h('div', null, A.opening)));
@@ -3096,13 +3421,15 @@ function renderAnalysis(root) {
     goto(first, true);
   } else goto(0);
 }
-function goto(i, showBefore) {
+function goto(i, showBefore, auto) {
   const A = AZ.analysis; if (!A || !azBoard) return;
+  if (!auto) azStop();
   if (AZ.line) AZ.line = null; // detiene una línea que se estaba mostrando
   if (showBefore) {
     // posición antes de la jugada i, con la jugada hecha (roja) y la mejor (verde)
     AZ.idx = i; AZ.before = true;
     azBoard.setPosition(A.fens[i], { last: i > 0 ? [A.ucis[i - 1].slice(0, 2), A.ucis[i - 1].slice(2, 4)] : null });
+    azEval(A, i);
     const arr = [{ from: A.ucis[i].slice(0, 2), to: A.ucis[i].slice(2, 4), color: 'var(--bad)' }];
     if (A.best[i] && A.best[i] !== A.ucis[i]) arr.push({ from: A.best[i].slice(0, 2), to: A.best[i].slice(2, 4), color: 'var(--good)' });
     azBoard.arrows(arr);
@@ -3118,17 +3445,95 @@ function goto(i, showBefore) {
   if (i === prevIdx + 1) anim = [A.ucis[i - 1].slice(0, 2), A.ucis[i - 1].slice(2, 4)];
   else if (i === prevIdx - 1) anim = [A.ucis[i].slice(2, 4), A.ucis[i].slice(0, 2)];
   azBoard.setPosition(A.fens[i], { last, animate: anim });
-  if (i === prevIdx + 1) { Sound.play(sfxForSan(A.sans[i - 1])); if (A.cls[i - 1] === 'brilliant') Sound.play('brilliant', 0.12); }
+  azEval(A, i);
+  const step = i === prevIdx + 1;
+  if (step) { Sound.play(sfxForSan(A.sans[i - 1])); const fx = CLS_SFX[A.cls[i - 1]]; if (fx) Sound.play(fx, fx === 'brilliantFx' || fx === 'greatFx' ? 0.04 : 0.14); }
   else if (i !== prevIdx) Sound.play('move');
   if (i > 0) {
     const c = A.cls[i - 1];
-    azBoard.badge(A.ucis[i - 1].slice(2, 4), CLS[c].sym, CLS[c].color);
+    // un paso hacia adelante: la insignia llega con su animación (la de brillante aparece grande y vuela a su casilla)
+    if (step && c !== 'book' && c !== 'forced') azBoard.classFx(A.ucis[i - 1].slice(2, 4), c, CLS[c].sym, CLS[c].color);
+    else azBoard.badge(A.ucis[i - 1].slice(2, 4), CLS[c].sym, CLS[c].color, 'cls-' + c);
     if (!SHINE.has(c) && c !== 'best' && c !== 'book' && c !== 'forced' && A.best[i - 1] && A.best[i - 1] !== A.ucis[i - 1]) {
       azBoard.arrows([{ from: A.best[i - 1].slice(0, 2), to: A.best[i - 1].slice(2, 4), color: 'var(--good)' }]);
     }
   }
   azCoach(i - 1, false);
   markCurrent(i, null);
+  if (i === A.ucis.length && i > 0) azGameEnd(A, step);
+}
+// franja de un jugador: inicial, nombre, elo, piezas capturadas y ventaja de material
+function azStrip(name, rating, color, me) {
+  return h('div', { class: 'az-pl' + (me ? ' me' : '') },
+    h('span', { class: 'av ' + color, 'aria-hidden': 'true' }, String(name).trim().charAt(0).toUpperCase() || '?'),
+    h('b', null, String(name).slice(0, 30)), rating && /^\d{2,4}$/.test(String(rating)) ? h('span', { class: 'rt' }, '(' + rating + ')') : null,
+    h('span', { class: 'cap' }), h('span', { class: 'adv' }));
+}
+function azStrips(fen) {
+  if (!AZ.strips) return;
+  const full = { p: 8, n: 2, b: 2, r: 2, q: 1 }, have = { w: {}, b: {} };
+  for (const pc of Object.values(parseFen(fen))) have[pc[0]][pc[1]] = (have[pc[0]][pc[1]] || 0) + 1;
+  const bal = balanceFor(fen, 'w');
+  for (const side of ['w', 'b']) {
+    const el = AZ.strips[side]; if (!el || !el.isConnected) continue;
+    const opp = side === 'w' ? 'b' : 'w', cap = el.querySelector('.cap'), adv = el.querySelector('.adv');
+    cap.textContent = '';
+    for (const t of ['q', 'r', 'b', 'n', 'p']) for (let k = Math.max(0, full[t] - (have[opp][t] || 0)); k > 0; k--) cap.append(miniPiece(t, 'az-cap-pc', opp));
+    const mine = side === 'w' ? bal : -bal;
+    adv.textContent = mine > 0 ? '+' + mine : '';
+  }
+}
+const CLS_SFX = { brilliant: 'brilliantFx', great: 'greatFx', blunder: 'blunderFx', mistake: 'mistakeFx', miss: 'missFx' };
+// barra de evaluación: cuánto de la barra es de las blancas (probabilidad de ganar) y el número del lado que va ganando
+function azEval(A, i) {
+  azStrips(A.fens[i]);
+  const el = AZ.evalEl; if (!el || !el.isConnected) return;
+  const cp = A.cps[i]; if (cp == null) return;
+  const g = new Chess(A.fens[i]); const mated = g.in_checkmate();
+  const pct = mated ? (g.turn() === 'w' ? 0 : 100) : clamp(wp(cp), 3, 97);
+  el.querySelector('.fill').style.height = pct + '%';
+  const mate = Math.abs(cp) >= 9000 && !mated ? Math.max(1, Math.round((10000 - Math.abs(cp)) / 10)) : null;
+  const txt = mated ? (g.turn() === 'w' ? '0-1' : '1-0') : mate ? 'M' + mate : (Math.abs(cp) / 100).toFixed(Math.abs(cp) >= 1000 ? 0 : 1);
+  const lbl = el.querySelector('.lbl'); lbl.textContent = txt;
+  const whiteAhead = mated ? g.turn() === 'b' : cp >= 0;
+  el.classList.toggle('w-ahead', whiteAhead);
+  el.setAttribute('aria-label', 'Evaluación: ' + (whiteAhead ? 'ventaja blancas ' : 'ventaja negras ') + txt);
+}
+// final de la partida en el análisis: corona al que ganó, rey caído (mate) o bandera, y tablas
+function azGameEnd(A, step) {
+  const n = A.ucis.length, g = new Chess(A.fens[n]);
+  let winner = null, reason = '';
+  if (g.in_checkmate()) { winner = g.turn() === 'w' ? 'b' : 'w'; reason = 'mate'; }
+  else if (g.in_stalemate() || g.insufficient_material() || g.in_threefold_repetition()) winner = null;
+  else if (A.userResult === 'win') winner = A.userColor;
+  else if (A.userResult === 'loss') winner = A.userColor === 'w' ? 'b' : 'w';
+  else if (A.userResult !== 'draw') return;
+  const mine = A.userColor, won = winner === mine;
+  const label = winner ? (reason === 'mate' ? 'Jaque mate · ' : '') + (won ? '¡Ganaste!' : 'Ganó ' + (A.opp || 'tu rival')) : 'Tablas';
+  azBoard.gameEnd({ winner, reason, mine, label, quiet: !step });
+  if (step && won) setTimeout(() => celebrate(['--brass', '#ffffff', '--c-brill', '--violet'], 70), 450);
+}
+// reproducir la partida sola (botón ▶ o la barra espaciadora); se detiene con cualquier otro control
+function azStop() {
+  if (AZ.playT) clearTimeout(AZ.playT); AZ.playT = null; AZ.playing = false;
+  if (AZ.playBtn && AZ.playBtn.isConnected) { AZ.playBtn.textContent = ''; AZ.playBtn.append(icon('i-play')); AZ.playBtn.classList.remove('on'); AZ.playBtn.setAttribute('aria-label', 'Reproducir la partida'); }
+}
+function azTogglePlay() {
+  const A = AZ.analysis; if (!A || !A.done || !azBoard) return;
+  if (AZ.playing) return azStop();
+  AZ.playing = true;
+  AZ.playBtn.textContent = ''; AZ.playBtn.append(icon('i-pause')); AZ.playBtn.classList.add('on'); AZ.playBtn.setAttribute('aria-label', 'Pausar');
+  if (AZ.idx >= A.ucis.length) goto(0, false, true);
+  const tick = () => {
+    if (!AZ.playing || AZ.analysis !== A || !azBoard || !azBoard.wrap.isConnected) return azStop();
+    if (AZ.idx >= A.ucis.length) return azStop();
+    goto(AZ.before ? AZ.idx + 1 : AZ.idx + 1, false, true);
+    const c = A.cls[AZ.idx - 1];
+    const wait = c === 'brilliant' ? 2500 : c === 'great' ? 1900 : TRAIN.has(c) ? 1700 : c === 'book' ? 650 : 1050;
+    if (AZ.idx >= A.ucis.length) { AZ.playT = setTimeout(azStop, 400); return; }
+    AZ.playT = setTimeout(tick, reduceMotion ? Math.max(700, wait - 400) : wait);
+  };
+  AZ.playT = setTimeout(tick, 260);
 }
 function reasonOf(A, i) {
   if (A.cls[i] === 'miss') return 'No aprovechaste el error de tu rival. ';
@@ -3147,7 +3552,8 @@ function markCurrent(posIdx, momentIdx) {
 document.addEventListener('keydown', e => {
   if (currentTab !== 'analyze' || AZ.view !== 'analysis' || !AZ.analysis || !AZ.analysis.done || session) return;
   if (e.target.closest && e.target.closest('input, textarea')) return;
-  if (e.key === 'ArrowRight') { e.preventDefault(); goto(AZ.idx + 1); }
+  if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); azTogglePlay(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); goto(AZ.idx + 1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); goto(AZ.idx - 1); }
   else if (e.key === 'Home') { e.preventDefault(); goto(0); }
   else if (e.key === 'End') { e.preventDefault(); goto(AZ.analysis.ucis.length); }
@@ -3170,6 +3576,13 @@ function evalGraph(A) {
     const c = A.cls[i];
     if (TRAIN.has(c) || SHINE.has(c)) svg.append(svgEl('line', { x1: x(i + 1), x2: x(i + 1), y1: 0, y2: H, stroke: CLS[c].color, 'stroke-width': '2', opacity: '.85', 'vector-effect': 'non-scaling-stroke' }));
   });
+  // puntos de color en las jugadas importantes (de los dos jugadores), como en Chess.com
+  const dots = svgEl('g', { class: 'eg-dots' });
+  A.ucis.forEach((u, i) => {
+    const c = A.cls[i]; if (!(TRAIN.has(c) || SHINE.has(c))) return;
+    dots.append(svgEl('ellipse', { cx: x(i + 1), cy: y(A.cps[i + 1]), rx: 7, ry: 7, fill: CLS[c].color, stroke: 'var(--surface)', 'stroke-width': '2', 'vector-effect': 'non-scaling-stroke' }));
+  });
+  svg.append(dots);
   svg.append(svgEl('line', { id: 'eg-cursor', x1: 0, x2: 0, y1: 0, y2: H, stroke: 'var(--brass)', 'stroke-width': '3', 'vector-effect': 'non-scaling-stroke' }));
   svg.addEventListener('click', e => { const r = svg.getBoundingClientRect(); goto(Math.round(((e.clientX - r.left) / r.width) * (n - 1))); });
   return svg;
