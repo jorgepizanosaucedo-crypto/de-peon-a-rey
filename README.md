@@ -39,6 +39,9 @@
 ## Qué hace
 
 - **Escuela de Karen:** 56 lecciones en 11 bloques. Primero lo básico para quien nunca ha jugado (el tablero, cada pieza, las reglas, los primeros mates y una partida contra Karen) y luego la teoría en el orden que recomiendan entrenadores y libros: principios de apertura, finales esenciales, partidas abiertas, gambitos, 1.d4, defensas contra 1.e4 y 1.d4, aperturas de flanco y planes del medio juego. Cada lección es corta: Karen explica, practicas en el tablero y al final juegas contra ella. Cada bloque te da un título, de Peón curioso a Rey de la teoría.
+- **Tu plan de hoy:** tres o cuatro tareas cortas que cambian cada día según lo que más te ayuda (el reto diario, tu repaso, tu tema más débil, tus errores, la siguiente lección o una partida), con racha de días seguidos, meta de la semana y 30 logros para desbloquear.
+- **Jugar contra Karen:** partidas completas en 8 niveles, de principiante a unos 1750 de elo, con o sin reloj. Puedes deshacer, pedir pistas y analizar la partida al terminar. Y al final del camino, la jefa final: Karen maestra, que no te deja deshacer ni una jugada.
+- **Entrena jugando:** repertorio de aperturas de memoria con repaso espaciado, visión de tablero (encuentra casillas contra el reloj) y reto entre amigos (los mismos 5 puzzles con un enlace, a ver quién gana).
 - **Mapa de niveles:** ocho mundos de táctica (mate en 1, piezas colgadas, defensa, horquillas, mate en 2, clavadas, ataques descubiertos y táctica mixta) con 138 niveles en total, hasta 20 por mundo. Repetir un nivel trae puzzles nuevos.
 - **Modo infinito:** puzzles sin fin que mezclan todos los mundos y se ponen más difíciles con cada acierto. Tres corazones, un nivel nuevo cada 5 puzzles y tu récord para superar.
 - **Un nivel secreto:** cuando termines todos los mundos y todas las lecciones, Karen tiene algo preparado. No te diremos qué es.
@@ -47,14 +50,18 @@
 - **Reto diario:** cinco puzzles iguales para todos cada día, con resultado para compartir.
 - **Revisión de partidas:** trae tus partidas de Chess.com o Lichess y Stockfish califica cada jugada como lo hace Chess.com, con brillantes (también cuando dejas una pieza colgada a propósito) y grandes jugadas. Barra de evaluación, reproducción automática y animaciones para cada jugada: la insignia de brillante aparece grande y vuela a su casilla, y al final el rey que gana se lleva la corona. Karen te comenta cada jugada: qué hiciste bien, qué estuvo mal, qué podía hacer tu rival y cuál era la mejor, y te muestra la línea en el tablero.
 - **Tablero vivo:** piezas que vuelan y aterrizan, capturas con pedacitos, rey que tiembla en jaque, y flechas y círculos para planear tus jugadas (clic derecho, o mantener presionado con el dedo).
-- **Diagnóstico de Karen:** revisa de una vez tus últimas 20, 50 o 100 partidas y te dice qué errores repites, en qué parte de la partida fallas más, qué piezas pierdes, cómo te va con cada apertura y qué practicar.
+- **Diagnóstico de Karen:** revisa todo tu historial de partidas de Chess.com o Lichess (por partes: pausas y sigue donde se quedó) y te dice qué errores repites, en qué parte de la partida fallas más, qué piezas pierdes, cómo te va con cada apertura, si vas mejorando mes a mes y qué practicar. Después revisa solo las partidas nuevas desde la última fecha.
+- **Probar otras jugadas:** en el análisis mueves las piezas y Stockfish te dice al momento cómo queda la variante y cuál era la mejor.
+- **Repaso espaciado:** los puzzles que fallas y los errores de tus partidas vuelven en 1, 3 y 7 días hasta que los dominas.
 - **Practica con tus errores:** cada error de tus partidas se vuelve un puzzle, agrupado por tipo (piezas sin defensa, tácticas que no ves, mates…). Al resolverlo o fallarlo, Karen te explica qué pasó en tu partida.
 - **Karen, la mascota:** da el tutorial, enseña en la Escuela y te aconseja de vez en cuando, con cientos de frases distintas. Pone cara y gesto según lo que dice (señala lo que te está explicando, levanta el puño o el pulgar cuando aciertas, saluda con ✌ y guiño, se pone nerviosa cuando algo sale mal…), parpadea, mueve la boca al hablar y sostiene la lupa cuando analiza.
+- **Vidas:** cinco vidas que se recuperan cada 30 minutos; se pierde una por cada puzzle fallado en los niveles y al salir a la mitad. El repaso, tus errores, el reto diario, la Escuela y las partidas contra Karen no gastan vidas. Con el Pase de apoyo (opcional) las vidas no tienen límite y apoyas a que la app siga gratis.
 - **Detalles:** música tranquila en los menús, lo-fi para estudiar en la Escuela y un tema propio para el duelo, foto de perfil, varios perfiles en la misma computadora y cuentas opcionales para sincronizar entre dispositivos.
 
 ## Cómo está hecho
 
-- Página estática en HTML, CSS y JavaScript, sin frameworks ni servidor.
+- Página estática en HTML, CSS y JavaScript, sin frameworks ni servidor. Funciona sin conexión (service worker) y avisa cuando hay versión nueva.
+- Pruebas de punta a punta con Playwright que corren solas en GitHub Actions en cada push.
 - Stockfish 17.1 en WebAssembly dentro de un Web Worker; tablero propio en SVG.
 - Sonidos y música generados con Web Audio, sin archivos de audio.
 - 1950 puzzles generados con Stockfish y revisados para que tengan una solución única. Cada posición, respuesta y práctica de la Escuela también se revisó con Stockfish.

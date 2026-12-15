@@ -672,5 +672,25 @@ const KAREN_LINES = {
   duelResign: ['Rendirse también es parte del ajedrez. Veamos qué pasó.', 'Está bien. Lo importante es aprender de esta.', 'Te rendiste a tiempo. Ahora analicemos.'],
   duelDown: ['Dos derrotas seguidas. ¿Practicamos con {tier}? No es retroceder: es preparar el salto.', 'Un escalón abajo, {tier}, es buen lugar para afinar. Luego vuelves por mí.'],
   duelUp: ['Se abrió {tier}. Esa versión de mí no será tan amable.', 'Subiste un escalón. {tier} te espera.', 'Ahora toca {tier}. ¿Te atreves?'],
+  // partidas libres (Karen normal: cariñosa, deja deshacer y da pistas)
+  freeStart: ['¡A jugar! Hoy soy Karen {lv}. Si te equivocas, puedes deshacer: aquí se viene a aprender.', 'Partida nueva. Juega con calma, sin prisa: pensar es parte del juego.', '¡Me encanta jugar contigo! Antes de cada jugada revisa jaques, capturas y amenazas.', 'Vamos. Yo juego como alguien de mi nivel: con errores de verdad. Encuéntralos.'],
+  freeBack: ['¡Volviste! Seguimos justo donde nos quedamos.', 'Aquí está nuestra partida. Te toca pensar.', 'Retomemos. Mira bien la posición antes de mover.'],
+  freeMove: ['Tu turno. ¿Qué amenazo yo?', 'Mmm… ¿y ahora qué haces?', '¿Ves algo? Busca primero los jaques y las capturas.', 'Piensa en mi última jugada: ¿para qué la hice?', 'Con calma. Cada jugada, una pregunta: ¿qué quiere mi rival?'],
+  freeCheck: ['¡Jaque!', 'Jaque. ¿Cómo te defiendes?', 'Jaque. Tienes tres opciones: mover el rey, tapar o capturar.'],
+  freeThanks: ['¡Uy! Gracias por el regalo.', '¿Seguro? Eso me lo voy a comer.', '¡Ups! Esa jugada me ayuda mucho. ¿Quieres deshacerla?', 'Mira bien: dejaste algo sin defensa.'],
+  freeGood: ['¡Buena jugada!', 'Eso no me lo esperaba.', '¡Ay! Bien visto.', '¡Excelente! Así se juega.'],
+  freeUndo: ['Va, regresamos. Piénsalo con calma.', 'Sin problema: de los errores se aprende.', 'Otra oportunidad. ¿Qué cambió?', 'Deshecho. Ahora busca algo mejor.'],
+  freeHint: ['Mira esa flecha. ¿Ves por qué es buena?', 'Te ayudo: esa jugada es fuerte.', 'Pista: algo así haría Stockfish.'],
+  freeWin: ['¡Me ganaste! Eso estuvo muy bien.', '¡Victoria! ¿Subimos de nivel?', 'Ganaste limpio. Me caes muy bien, pero quiero la revancha.', '¡Bien jugado! Analiza la partida: también ahí se aprende.'],
+  freeLose: ['Gané esta vez. Analicemos tu partida: ahí está tu siguiente mejora.', '¡Buena partida! Revisa dónde se torció y vamos por la revancha.', 'No pasa nada. Cada derrota te enseña algo.'],
+  freeResign: ['Rendirse también es aprender a ver cuando una posición ya no se salva. Revisémosla.', 'Está bien. Veamos qué pasó en el análisis.'],
+  freeTimeLose: ['Se acabó tu tiempo. Con reloj hay que decidir más rápido: no gastes mucho en jugadas fáciles.', 'El reloj también es un rival. ¡La próxima administra mejor tu tiempo!'],
+  freeDraw: ['Tablas. ¡Nada mal!', 'Empate. Nadie pudo romper la defensa.', 'Tablas. Partida reñida, ¿eh?'],
+  // entrenamiento
+  planDone: ['¡Completaste tu plan de hoy! Así, un poquito cada día, se llega lejos.', '¡Plan del día listo! Estoy orgullosa de ti.', '¡Todo listo por hoy! Mañana te preparo otro plan.'],
+  quitLevel: ['Saliste a mitad de un nivel y perdiste una vida. Te quedan {n}.', 'Ojo: cerrar a la mitad de un nivel cuesta una vida. Te quedan {n}.'],
+  repBad: ['Esa no es la de la línea. Inténtalo otra vez.', 'Casi. Recuerda el plan de esta apertura.', 'No es esa. ¿Qué jugada sigue en la teoría?'],
+  repGood: ['¡Línea perfecta!', '¡Sin errores! Así se recuerda.', '¡De memoria! Muy bien.'],
+  repDone: ['¡Dominas {line}! Ya es parte de tu repertorio.', '{line}: dominada. ¡Felicidades!'],
 };
 if (typeof module !== 'undefined') module.exports = { SCHOOL, KAREN_LINES, START };

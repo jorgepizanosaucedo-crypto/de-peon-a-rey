@@ -12,6 +12,12 @@ service cloud.firestore {
         && request.resource.data.state is string
         && request.resource.data.state.size() < 800000;
     }
+    // Pase de apoyo: cada persona solo puede LEER el suyo. Nadie lo escribe desde la app: lo escribe el creador
+    // (en la consola de Firebase o desde un servidor con permisos de administrador) cuando se confirma el pago.
+    match /supporters/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
     // Todo lo demás queda cerrado.
     match /{document=**} {
       allow read, write: if false;

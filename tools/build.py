@@ -272,6 +272,35 @@ def head_html(page=""):
     return "\n".join(tags) + "\n"
 
 
+def write_sw(site):
+    """Service worker: la app abre sin conexión y avisa cuando hay versión nueva.
+
+    Guarda de una vez lo necesario para abrir (página, fuentes, íconos, dibujos de Karen y chess.js); el motor, las
+    aperturas y Firebase se guardan la primera vez que se usan. La versión es la huella de todo lo publicado: cada
+    build con cambios crea una versión nueva del service worker y la app ofrece actualizar.
+    La lista sale de las fuentes (assets/, engine/, data/openings.json), no de dist/, para no incluir archivos viejos.
+    """
+    h = hashlib.sha256(open(os.path.join(site, "index.html"), "rb").read())
+    core = ["index.html"]
+    srcs = [(os.path.join(ROOT, "assets"), ""), (os.path.join(ROOT, "engine"), "engine/")]
+    for root, prefix in srcs:
+        for base, _, files in sorted(os.walk(root)):
+            for f in sorted(files):
+                full = os.path.join(base, f)
+                rel = prefix + os.path.relpath(full, root).replace(os.sep, "/")
+                if rel.endswith(".md") or rel.endswith(".txt") or f.startswith("."):
+                    continue
+                h.update(rel.encode()); h.update(open(full, "rb").read())
+                if rel.startswith("engine/") or rel.startswith("vendor/firebase/"):
+                    continue
+                core.append(rel)
+    h.update(open(os.path.join(ROOT, "data", "openings.json"), "rb").read())
+    version = h.hexdigest()[:12]
+    tpl = open(os.path.join(SRC, "sw.js"), encoding="utf-8").read()
+    out = tpl.replace("'{{VERSION}}'", json.dumps(version)).replace("'{{CORE}}'", json.dumps(["./"] + core))
+    open(os.path.join(site, "sw.js"), "w", encoding="utf-8").write(out)
+
+
 def main(argv):
     if not argv:
         argv = [os.path.join(ROOT, "data", "puzzles-generados.jsonl"), "--threats", os.path.join(ROOT, "data", "puzzles-defensa.jsonl")]
@@ -289,8 +318,12 @@ def main(argv):
     counts = {k: len(v) for k, v in data["worlds"].items()}
     print("puzzles por mundo:", counts, "total", sum(counts.values()))
     rd = lambda name: open(os.path.join(SRC, name), encoding="utf-8").read()
-    # un solo script: contenido de la Escuela, funciones de la Escuela, el duelo, Karen entrenadora y la app (en ese orden)
-    app_js = rd("lessons.js") + "\n" + rd("school.js") + "\n" + rd("duel.js") + "\n" + rd("coach.js") + "\n" + rd("app.js")
+    # un solo script: contenido de la Escuela, funciones de la Escuela, el duelo, Karen entrenadora, el entrenamiento diario,
+    # la pestaña Jugar y la app (en ese orden). Antes va la configuración pública del sitio (enlace del Pase de apoyo).
+    site_cfg = json.load(open(os.path.join(ROOT, "config", "site.json"), encoding="utf-8"))
+    support = site_cfg.get("support") or {}
+    site_js = "const SITE = " + json.dumps({"support": {"url": str(support.get("url", "")), "price": str(support.get("price", "1 USD al mes"))}}, ensure_ascii=False) + ";\n"
+    app_js = site_js + "\n".join(rd(f) for f in ["lessons.js", "school.js", "duel.js", "coach.js", "train.js", "arena.js", "app.js"])
     tpl, sample, css = rd("app.template.html"), rd("sample.json"), rd("styles.css")
     page = (tpl.replace("{{STYLES}}", css.strip())
                .replace("{{PIECES}}", pieces_defs())
@@ -315,6 +348,7 @@ def main(argv):
     shutil.copy(os.path.join(ROOT, "data", "openings.json"), os.path.join(DIST, "site", "data", "openings.json"))
     # sitio estático puro: GitHub Pages no necesita procesarlo con Jekyll (publica más rápido)
     open(os.path.join(DIST, "site", ".nojekyll"), "w").close()
+    write_sw(os.path.join(DIST, "site"))
     # copia para GitHub Pages (rama main, carpeta /docs); firebase-config.js de docs nunca se sobrescribe
     docs = os.path.join(ROOT, "docs")
     for base, _, files in os.walk(os.path.join(DIST, "site")):

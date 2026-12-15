@@ -102,3 +102,14 @@ Firebase" si falta el dominio del paso 2).
 
 Si después de limitar la clave el inicio de sesión falla, revisa que la dirección de tu sitio esté
 escrita igual (con `https://` y `/*` al final).
+
+## 7. Pase de apoyo (opcional)
+
+El pase se guarda en la colección `supporters`, que la app solo puede **leer** (cada quien el suyo). Para activarlo:
+
+1. Publica las reglas nuevas: copia `config/firestore.rules` en **Firestore → Reglas** y toca **Publicar**.
+2. Crea tu enlace de pago (por ejemplo, un Payment Link de Stripe de 1 USD al mes) y pégalo en `config/site.json`, en `support.url`. Corre `python tools/build.py`.
+3. Cuando alguien pague, el pago trae su `client_reference_id` (su uid de Firebase). En **Firestore → Datos** crea el documento `supporters/{uid}` con un campo `until` de tipo *timestamp* (hasta cuándo vale el pase, por ejemplo un mes después).
+4. La próxima vez que esa persona abra la app con su cuenta, sus vidas no tendrán límite.
+
+Para que se active solo, hace falta un servidor que reciba el aviso del pago (webhook) y escriba ese documento con permisos de administrador: queda para cuando exista el servidor propio.

@@ -1,5 +1,9 @@
 {
   "title": "De Peón a Rey",
   "description": "Entrenador de ajedrez gratuito: aprende desde cero con Karen, entrena táctica por niveles y revisa tus partidas con Stockfish.",
-  "url": "https://jorgepizanosaucedo-crypto.github.io/de-peon-a-rey/"
+  "url": "https://jorgepizanosaucedo-crypto.github.io/de-peon-a-rey/",
+  "support": {
+    "url": "",
+    "price": "1 USD al mes"
+  }
 }

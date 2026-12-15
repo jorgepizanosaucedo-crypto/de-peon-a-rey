@@ -535,24 +535,76 @@ function mineCard() {
 }
 
 // ---------------------------------------------------------------- diagnóstico de Karen
-// Revisa muchas partidas de tu perfil con el motor (más rápido que el análisis normal) y guarda de cada una solo
-// un resumen: resultado, precisión, apertura y sus errores (tipo, fase y pieza perdida). Los errores también
-// entran a tu práctica. Lo ya revisado queda guardado aunque cierres la app.
-const DG_DEPTH = 12, DG_MAX = 100, DG_COUNTS = [20, 50, 100];
+// Revisa TODO tu historial de partidas de Chess.com o Lichess, de la más nueva a la más vieja y por partes: puedes
+// pausar, cerrar la app y seguir otro día justo donde se quedó. De cada partida guarda un resumen dentro de unos
+// totales (no la partida completa), así el diagnóstico es de todo tu historial sin ocupar mucho espacio. Después,
+// "partidas nuevas" revisa solo lo que jugaste desde la última partida revisada.
+const DG_DEPTH = 12, DG_RECENT = 40, DG_MINE_DAYS = 120, DG_CACHE = 60;
 let DG = null; // la revisión en curso
-function normalizeDiag(x) {
-  if (!x || typeof x !== 'object' || !Array.isArray(x.games)) return null;
-  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
-  const num = (v, lo, hi, d = 0) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
-  const games = x.games.filter(g => g && typeof g === 'object' && typeof g.id === 'string' && g.id).slice(-DG_MAX).map(g => ({
-    id: str(g.id, 200), opp: str(g.opp, 40), ts: num(g.ts, 0, 9e15), date: str(g.date, 24), tc: str(g.tc, 20),
-    res: ['win', 'loss', 'draw'].includes(g.res) ? g.res : 'draw', color: g.color === 'b' ? 'b' : 'w', acc: Math.round(num(g.acc, 0, 100)),
-    op: str(g.op, 140), mw: Math.round(num(g.mw, 0, 100, 50)), lw: Math.round(num(g.lw, 0, 100, 50)), inac: Math.round(num(g.inac, 0, 999)),
-    mv: [0, 1, 2].map(i => Math.round(num(Array.isArray(g.mv) ? g.mv[i] : 0, 0, 999))),
+const dgNum = (v, lo, hi, d = 0) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+const dgStr = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+function dgEmptyAgg() { return { w: 0, l: 0, d: 0, acc: 0, errs: 0, bl: 0, inac: 0, by: {}, ph: [[0, 0], [0, 0], [0, 0]], lost: {}, ops: {}, tc: {}, winLost: 0, saves: 0 }; }
+function dgNew(user, platform) { return { v: 2, user: dgStr(user, 30), platform: platform === 'lichess' ? 'lichess' : 'chesscom', at: Date.now(), n: 0, newest: 0, oldest: 0, full: false, total: 0, edge: [], agg: dgEmptyAgg(), months: {}, recent: [] }; }
+// resumen de una partida (lo mismo que guardaba el diagnóstico anterior)
+function dgSumNorm(g) {
+  return { id: dgStr(g.id, 200), opp: dgStr(g.opp, 40), ts: dgNum(g.ts, 0, 9e15), date: dgStr(g.date, 24), tc: dgStr(g.tc, 20),
+    res: ['win', 'loss', 'draw'].includes(g.res) ? g.res : 'draw', color: g.color === 'b' ? 'b' : 'w', acc: Math.round(dgNum(g.acc, 0, 100)),
+    op: dgStr(g.op, 140), mw: Math.round(dgNum(g.mw, 0, 100, 50)), lw: Math.round(dgNum(g.lw, 0, 100, 50)), inac: Math.round(dgNum(g.inac, 0, 999)),
+    mv: [0, 1, 2].map(i => Math.round(dgNum(Array.isArray(g.mv) ? g.mv[i] : 0, 0, 999))),
     e: (Array.isArray(g.e) ? g.e : []).filter(e => Array.isArray(e) && DG_CLS.includes(e[0]) && DG_ORDER.includes(e[1])).slice(0, 60)
-      .map(e => [e[0], e[1], ['o', 'm', 'e'].includes(e[2]) ? e[2] : 'm', Math.round(num(e[3], 0, 999)), typeof e[4] === 'string' && /^[pnbrq]$/.test(e[4]) ? e[4] : '']),
-  }));
-  return { user: str(x.user, 30), platform: x.platform === 'lichess' ? 'lichess' : 'chesscom', at: num(x.at, 0, 9e15), want: DG_COUNTS.includes(+x.want) ? +x.want : 50, games };
+      .map(e => [e[0], e[1], ['o', 'm', 'e'].includes(e[2]) ? e[2] : 'm', Math.round(dgNum(e[3], 0, 999)), typeof e[4] === 'string' && /^[pnbrq]$/.test(e[4]) ? e[4] : '']) };
+}
+const dgMonth = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+// suma una partida a los totales, al mes en que se jugó y a las recientes
+function dgFold(D, s) {
+  const A = D.agg;
+  A[s.res === 'win' ? 'w' : s.res === 'loss' ? 'l' : 'd']++; A.acc += s.acc; A.inac += s.inac;
+  s.mv.forEach((m, i) => { A.ph[i][0] += m; });
+  let bl = 0;
+  for (const e of s.e) {
+    A.errs++; if (e[0] === 'blunder') { A.bl++; bl++; }
+    A.by[e[1]] = (A.by[e[1]] || 0) + 1; A.ph[DG_PH[e[2]]][1]++;
+    if (e[4]) A.lost[e[4]] = (A.lost[e[4]] || 0) + 1;
+  }
+  if (s.mw >= 85 && s.res !== 'win') A.winLost++;
+  if (s.lw <= 15 && s.res !== 'loss') A.saves++;
+  const fam = (s.op || '').split(' · ')[0];
+  if (fam) {
+    const k = s.color + '|' + fam;
+    if (A.ops[k] || Object.keys(A.ops).length < 80) { const o = A.ops[k] = A.ops[k] || { fam, color: s.color, n: 0, w: 0, l: 0, d: 0, acc: 0 }; o.n++; o[s.res === 'win' ? 'w' : s.res === 'loss' ? 'l' : 'd']++; o.acc += s.acc; }
+  }
+  if (s.tc && (A.tc[s.tc] || Object.keys(A.tc).length < 12)) { const t = A.tc[s.tc] = A.tc[s.tc] || { n: 0, acc: 0, w: 0 }; t.n++; t.acc += s.acc; if (s.res === 'win') t.w++; }
+  if (s.ts) { const m = D.months[dgMonth(s.ts)] = D.months[dgMonth(s.ts)] || [0, 0, 0, 0, 0]; m[0]++; m[1] += s.acc; m[2] += bl; m[3] += s.e.length; if (s.res === 'win') m[4]++; }
+  D.recent = D.recent.filter(x => x.id !== s.id).concat(s).sort((a, b) => a.ts - b.ts).slice(-DG_RECENT);
+  D.n++;
+}
+function normalizeDiag(x) {
+  if (!x || typeof x !== 'object') return null;
+  if (x.v !== 2) { // el diagnóstico anterior (hasta 100 partidas) se convierte en totales
+    if (!Array.isArray(x.games) || !x.games.length) return null;
+    const D = dgNew(x.user, x.platform);
+    const G = x.games.filter(g => g && typeof g === 'object' && typeof g.id === 'string' && g.id).map(dgSumNorm).sort((a, b) => a.ts - b.ts);
+    G.forEach(s => dgFold(D, s));
+    D.newest = G.length ? G[G.length - 1].ts : 0; D.oldest = G.length ? G[0].ts : 0; D.edge = G.map(s => s.id).slice(-30);
+    D.at = dgNum(x.at, 0, 9e15);
+    return D.n ? D : null;
+  }
+  const D = dgNew(x.user, x.platform), a = x.agg && typeof x.agg === 'object' ? x.agg : {}, A = D.agg, big = 1e8;
+  D.at = dgNum(x.at, 0, 9e15); D.n = Math.floor(dgNum(x.n, 0, big)); D.newest = dgNum(x.newest, 0, 9e15); D.oldest = dgNum(x.oldest, 0, 9e15);
+  D.full = !!x.full; D.total = Math.floor(dgNum(x.total, 0, big));
+  D.edge = Array.isArray(x.edge) ? x.edge.filter(s => typeof s === 'string').slice(-30).map(s => s.slice(0, 200)) : [];
+  for (const k of ['w', 'l', 'd', 'acc', 'errs', 'bl', 'inac', 'winLost', 'saves']) A[k] = dgNum(a[k], 0, big * 100);
+  if (a.by && typeof a.by === 'object') for (const k of DG_ORDER) if (a.by[k]) A.by[k] = dgNum(a.by[k], 0, big);
+  if (Array.isArray(a.ph)) A.ph = [0, 1, 2].map(i => [dgNum(a.ph[i] && a.ph[i][0], 0, big * 10), dgNum(a.ph[i] && a.ph[i][1], 0, big)]);
+  if (a.lost && typeof a.lost === 'object') for (const k of ['p', 'n', 'b', 'r', 'q']) if (a.lost[k]) A.lost[k] = dgNum(a.lost[k], 0, big);
+  if (a.ops && typeof a.ops === 'object') for (const [k, o] of Object.entries(a.ops).slice(0, 80)) {
+    if (!o || typeof o !== 'object' || !/^[wb]\|/.test(k)) continue;
+    A.ops[k.slice(0, 150)] = { fam: dgStr(o.fam, 140), color: o.color === 'b' ? 'b' : 'w', n: dgNum(o.n, 0, big), w: dgNum(o.w, 0, big), l: dgNum(o.l, 0, big), d: dgNum(o.d, 0, big), acc: dgNum(o.acc, 0, big * 100) };
+  }
+  if (a.tc && typeof a.tc === 'object') for (const [k, t] of Object.entries(a.tc).slice(0, 12)) if (t && typeof t === 'object') A.tc[k.slice(0, 20)] = { n: dgNum(t.n, 0, big), acc: dgNum(t.acc, 0, big * 100), w: dgNum(t.w, 0, big) };
+  if (x.months && typeof x.months === 'object') for (const [k, m] of Object.entries(x.months).slice(-240)) if (/^\d{4}-\d{2}$/.test(k) && Array.isArray(m)) D.months[k] = [0, 1, 2, 3, 4].map(i => dgNum(m[i], 0, big * 100));
+  D.recent = Array.isArray(x.recent) ? x.recent.filter(g => g && typeof g === 'object' && typeof g.id === 'string' && g.id).map(dgSumNorm).sort((p, q) => p.ts - q.ts).slice(-DG_RECENT) : [];
+  return D;
 }
 const dgPhase = (fen, ply) => (Object.values(parseFen(fen)).filter(p => p[1] !== 'p' && p[1] !== 'k').length <= 6 ? 'e' : ply < 24 ? 'o' : 'm');
 const DG_PH = { o: 0, m: 1, e: 2 }, DG_PH_NAME = ['la apertura', 'el medio juego', 'el final'], DG_PH_TITLE = ['Apertura', 'Medio juego', 'Final'];
@@ -573,61 +625,200 @@ function dgSummary(A, g) {
   return { id: A.id, opp: A.opp || '', ts: g.ts || Date.now(), date: A.date || '', tc: A.timeClass || '', res: A.userResult || 'draw', color: me,
     acc: A.accuracy, op: A.opening || '', mw: Math.round(mw), lw: Math.round(lw), inac, mv, e };
 }
-// ¿Hay revisión en curso para este perfil?
 const dgRunning = () => !!(DG && DG.tok);
-async function dgStart(user, platform, want, force) {
+const dgDate = ts => (ts ? new Date(ts).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+// ---------- traer partidas (de Chess.com por meses, de Lichess por páginas)
+function ccGame(g, u) {
+  if (g.rules !== 'chess' || !g.pgn || !g.white || !g.black) return null;
+  const white = String(g.white.username).toLowerCase() === u;
+  const me = white ? g.white : g.black, op = white ? g.black : g.white;
+  return { id: g.url || hash(g.pgn), pgn: g.pgn, userColor: white ? 'w' : 'b', opp: op.username, oppRating: op.rating, userRating: me.rating,
+    userResult: me.result === 'win' ? 'win' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(me.result) ? 'draw' : 'loss',
+    timeClass: { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rápida', daily: 'Diaria' }[g.time_class] || g.time_class,
+    ts: g.end_time ? g.end_time * 1000 : 0, date: g.end_time ? new Date(g.end_time * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '' };
+}
+function liGame(g, user) {
+  if (g.variant !== 'standard' || !g.pgn) return null;
+  const wn = (g.players.white.user && g.players.white.user.name || '').toLowerCase();
+  const white = wn === user.toLowerCase(), me = white ? g.players.white : g.players.black, op = white ? g.players.black : g.players.white;
+  return { id: 'li-' + g.id, pgn: g.pgn, userColor: white ? 'w' : 'b', opp: op.user ? op.user.name : (op.aiLevel ? 'Stockfish nivel ' + op.aiLevel : 'Anónimo'), oppRating: op.rating, userRating: me.rating,
+    userResult: !g.winner ? 'draw' : (g.winner === (white ? 'white' : 'black') ? 'win' : 'loss'),
+    timeClass: { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rápida', classical: 'Clásica', correspondence: 'Correspondencia', ultraBullet: 'UltraBullet' }[g.speed] || g.speed,
+    ts: +g.lastMoveAt || +g.createdAt || 0, date: new Date(+g.lastMoveAt || +g.createdAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) };
+}
+async function ccArchives(user) {
+  const a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/archives`);
+  if (a.status === 404) throw userErr(`No existe el usuario "${user}" en Chess.com.`);
+  if (!a.ok) throw userErr('Chess.com no respondió. Intenta de nuevo en un momento.');
+  const { archives = [] } = await a.json();
+  // solo direcciones de la API de Chess.com, del mes más viejo al más nuevo: [url, inicio del mes, inicio del siguiente]
+  return archives.filter(x => typeof x === 'string' && /^https:\/\/api\.chess\.com\/pub\/player\/[^/]+\/games\/\d{4}\/\d{2}$/.test(x)).map(x => {
+    const [y, m] = x.split('/').slice(-2).map(Number); return [x, new Date(y, m - 1, 1).getTime() - 2 * DAY_MS, new Date(y, m, 1).getTime() + 2 * DAY_MS];
+  });
+}
+async function ccMonth(url, u) {
+  const r = await fetch(url); if (!r.ok) throw userErr('Chess.com no respondió. Intenta de nuevo en un momento.');
+  const j = await r.json(); return (j.games || []).map(g => ccGame(g, u)).filter(Boolean);
+}
+async function liPage(user, q) {
+  const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}&pgnInJson=true&opening=true&sort=dateDesc`, { headers: { Accept: 'application/x-ndjson' } });
+  if (r.status === 404) throw userErr(`No existe el usuario "${user}" en Lichess.`);
+  if (r.status === 429) throw userErr('Lichess pidió esperar un minuto. Pausa y vuelve a intentarlo en un momento.');
+  if (!r.ok) throw userErr('Lichess no respondió. Intenta de nuevo en un momento.');
+  const out = [];
+  for (const line of (await r.text()).split('\n')) { if (!line.trim()) continue; let g; try { g = JSON.parse(line); } catch (e) { continue; } const x = liGame(g, user); if (x) out.push(x); }
+  return out;
+}
+// todas las partidas jugadas después de "since", de la más vieja a la más nueva
+async function dgFetchNew(user, platform, since, skip) {
+  const out = [];
+  if (platform === 'lichess') {
+    let until = null;
+    for (let k = 0; k < 40; k++) {
+      const page = await liPage(user, `since=${since}&max=100` + (until ? `&until=${until}` : ''));
+      out.push(...page.filter(g => g.ts >= since && !skip.has(g.id)));
+      if (page.length < 100) break;
+      until = Math.min(...page.map(g => g.ts)) - 1;
+    }
+  } else {
+    const arch = await ccArchives(user), u = user.toLowerCase();
+    for (let i = arch.length - 1; i >= 0; i--) {
+      if (arch[i][2] < since) break;
+      out.push(...(await ccMonth(arch[i][0], u)).filter(g => g.ts >= since && !skip.has(g.id)));
+    }
+  }
+  const seen = new Set();
+  return out.filter(g => (seen.has(g.id) ? false : seen.add(g.id))).sort((a, b) => a.ts - b.ts);
+}
+// el siguiente bloque de partidas jugadas antes de "before", de la más nueva a la más vieja. null = ya no hay más.
+async function dgFetchOld(user, platform, before, skip, st) {
+  if (platform === 'lichess') {
+    const page = await liPage(user, `until=${before}&max=60`);
+    const out = page.filter(g => g.ts <= before && !skip.has(g.id));
+    if (!page.length) return null;
+    if (!out.length && page.every(g => skip.has(g.id))) return null;
+    return out.sort((a, b) => b.ts - a.ts);
+  }
+  if (!st.arch) { st.arch = await ccArchives(user); st.i = st.arch.length - 1; }
+  const u = user.toLowerCase();
+  while (st.i >= 0) {
+    const [url, start] = st.arch[st.i--];
+    if (start > before) continue;
+    const out = (await ccMonth(url, u)).filter(g => g.ts <= before && !skip.has(g.id));
+    if (out.length) return out.sort((a, b) => b.ts - a.ts);
+  }
+  return null;
+}
+// cuántas partidas tiene el perfil (aproximado, para calcular lo que falta)
+async function dgEstimate(user, platform) {
+  try {
+    if (platform === 'lichess') {
+      const r = await fetch(`https://lichess.org/api/user/${encodeURIComponent(user)}`); if (!r.ok) return 0;
+      const j = await r.json(), p = j.perfs || {};
+      return ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'].reduce((a, k) => a + ((p[k] && p[k].games) || 0), 0);
+    }
+    const r = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/stats`); if (!r.ok) return 0;
+    const j = await r.json();
+    return ['chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_daily'].reduce((a, k) => { const rec = j[k] && j[k].record; return a + (rec ? (rec.win || 0) + (rec.loss || 0) + (rec.draw || 0) : 0); }, 0);
+  } catch (e) { return 0; }
+}
+
+// ---------- la revisión
+// mode: 'all' (partidas nuevas y luego todo lo que falta hacia atrás) o 'new' (solo lo jugado desde la última revisada)
+async function dgStart(user, platform, mode, force) {
   user = (user || '').trim();
   if (!USER_RE.test(user)) { toast(user ? 'Ese usuario no es válido: solo letras, números, guion y guion bajo.' : 'Escribe tu usuario de Chess.com o Lichess.'); return; }
   if (dgRunning()) { AZ.view = 'diag-run'; renderAnalyze(); return; }
   const same = S.diag && S.diag.user.toLowerCase() === user.toLowerCase() && S.diag.platform === platform;
-  if (!same && !force && S.diag && S.diag.games.length) {
+  if (!same && !force && S.diag && S.diag.n) {
     schModal('¿Revisar otro perfil?', `Tu diagnóstico es de ${S.diag.user} (${S.diag.platform === 'lichess' ? 'Lichess' : 'Chess.com'}). Si sigues, lo cambio por el de ${user}. Tus errores para practicar se quedan.`,
-      [['Sí, cambiarlo', () => dgStart(user, platform, want, true), 'primary'], ['Cancelar']]);
+      [['Sí, cambiarlo', () => dgStart(user, platform, mode, true), 'primary'], ['Cancelar']]);
     return;
   }
-  S.settings.user = user; save();
+  S.settings.user = user;
+  if (!same) S.diag = dgNew(user, platform);
+  S.diag.user = user; save();
   const tok = {};
-  DG = { tok, user, platform, want, phase: 'fetch', done: 0, total: 0, found: {}, games: 0, t0: Date.now(), last: null, err: null };
+  DG = { tok, user, platform, mode, phase: 'fetch', done: 0, total: 0, found: {}, games: 0, t0: Date.now(), last: null, err: null, st: {}, todo: [], msPer: 0 };
   AZ.view = 'diag-run'; renderAnalyze();
-  let list;
-  try { list = platform === 'lichess' ? await fetchLichess(user, want) : await fetchChessCom(user, want); }
-  catch (e) {
-    if (DG && DG.tok === tok) { DG.tok = null; DG.err = e && e.userMsg ? e.userMsg : 'No se pudo conectar. Revisa tu internet e intenta de nuevo.'; dgRender(); }
-    return;
-  }
-  if (!DG || DG.tok !== tok) return;
-  if (!list.length) { DG.tok = null; DG.err = 'No encontré partidas de ajedrez estándar para ese usuario.'; dgRender(); return; }
-  if (!same) S.diag = { user, platform, at: Date.now(), want, games: [] };
-  S.diag.want = want; S.diag.user = user; save();
-  const have = new Set(S.diag.games.map(g => g.id));
-  DG.todo = list.filter(g => !have.has(g.id)).reverse(); // de la más vieja a la más nueva
-  DG.total = DG.todo.length; DG.phase = 'run';
+  dgEstimate(user, platform).then(n => { if (n && S.diag) { S.diag.total = Math.max(n, S.diag.n); save(); dgTick(); } });
   dgRun(tok);
 }
+async function dgWake(on) {
+  try {
+    if (on && !DG.wake && navigator.wakeLock) { DG.wake = await navigator.wakeLock.request('screen'); DG.wake.addEventListener('release', () => { if (DG) DG.wake = null; }); }
+    else if (!on && DG && DG.wake) { await DG.wake.release(); DG.wake = null; }
+  } catch (e) { /* sin bloqueo de pantalla */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && DG && DG.tok && !DG.paused) dgWake(true); });
 async function dgRun(tok) {
   dgRender();
   try { await engine.init(); } catch (e) { if (DG && DG.tok === tok) { DG.tok = null; DG.err = 'No se pudo iniciar Stockfish en este navegador.'; dgRender(); } return; }
   await loadOpenings();
-  while (DG && DG.tok === tok && DG.todo.length) {
-    const g = DG.todo[0];
-    DG.cur = g; DG.pos = 0; DG.posN = 0; dgTick();
-    const A = await dgAnalyze(g, tok);
+  dgWake(true);
+  const D = S.diag, skip = () => new Set(D.edge);
+  const fail = e => { if (DG && DG.tok === tok) { DG.tok = null; DG.paused = true; DG.err = e && e.userMsg ? e.userMsg : 'No se pudo conectar. Revisa tu internet y continúa cuando quieras: lo revisado está guardado.'; dgWake(false); dgRender(); } };
+  // 1) lo nuevo, de la más vieja a la más nueva (así "desde la última revisada" siempre avanza sin huecos)
+  if (D.newest && !DG.newDone) {
+    DG.phase = 'fetch'; dgTick();
+    let list; try { list = await dgFetchNew(DG.user, DG.platform, D.newest, skip()); } catch (e) { return fail(e); }
     if (!DG || DG.tok !== tok) return;
-    DG.todo.shift(); DG.done++;
-    if (A) {
-      const sum = dgSummary(A, g);
-      S.diag.games = S.diag.games.filter(x => x.id !== sum.id).concat(sum).sort((a, b) => a.ts - b.ts).slice(-DG_MAX);
-      S.diag.at = Date.now(); save();
-      DG.games++; DG.last = sum;
-      for (const e of sum.e) DG.found[e[1]] = (DG.found[e[1]] || 0) + 1;
+    DG.todo = list; DG.total = list.length; DG.phase = 'new'; dgRender();
+    while (DG && DG.tok === tok && DG.todo.length) {
+      const g = DG.todo[0];
+      await dgOne(g, tok); if (!DG || DG.tok !== tok) return;
+      DG.todo.shift();
+      D.newest = Math.max(D.newest, g.ts);
+      save(); dgTick(true);
     }
-    dgTick(true);
+    DG.newDone = true;
+  }
+  // 2) hacia atrás, de la más nueva a la más vieja, hasta terminar el historial
+  if (DG.mode === 'all' && !D.full) {
+    DG.phase = 'old'; DG.total = 0; DG.done0 = DG.done; dgRender();
+    for (;;) {
+      if (!DG || DG.tok !== tok) return;
+      if (!DG.todo.length) {
+        DG.fetching = true; dgTick();
+        let batch; try { batch = await dgFetchOld(DG.user, DG.platform, D.oldest || Date.now() + DAY_MS, skip(), DG.st); } catch (e) { return fail(e); }
+        DG.fetching = false;
+        if (!DG || DG.tok !== tok) return;
+        if (!batch) { D.full = true; save(); break; }
+        DG.todo = batch;
+      }
+      const g = DG.todo[0];
+      await dgOne(g, tok); if (!DG || DG.tok !== tok) return;
+      DG.todo.shift();
+      D.oldest = D.oldest ? Math.min(D.oldest, g.ts) : g.ts;
+      if (!D.newest) D.newest = g.ts;
+      save(); dgTick(true);
+    }
   }
   if (!DG || DG.tok !== tok) return;
-  const n = DG.games; DG = null;
+  const n = DG.games; dgWake(false); DG = null;
   Sound.play('done');
-  if (currentTab === 'analyze' && AZ.view === 'diag-run') { AZ.view = 'diag'; AZ.diagFresh = true; renderAnalyze(); if (!n) toast('No había partidas nuevas: tu diagnóstico ya está al día.'); }
-  else { AZ.diagReady = !!n; toast(n ? 'Karen terminó tu diagnóstico. Míralo en Analizar.' : 'No había partidas nuevas: tu diagnóstico ya está al día.'); if (currentTab === 'analyze' && AZ.view === 'home') renderAnalyze(); }
+  const msg = n ? `Listo: revisé ${n} ${n === 1 ? 'partida' : 'partidas'}. Tu diagnóstico ya incluye todo.` : 'No había partidas nuevas: tu diagnóstico ya está al día.';
+  if (currentTab === 'analyze' && AZ.view === 'diag-run') { AZ.view = 'diag'; AZ.diagFresh = true; renderAnalyze(); toast(msg); }
+  else { AZ.diagReady = !!n; toast(n ? 'Karen terminó tu diagnóstico. Míralo en Analizar.' : msg); if (currentTab === 'analyze' && AZ.view === 'home') renderAnalyze(); }
+}
+// revisa una partida y la suma al diagnóstico
+async function dgOne(g, tok) {
+  DG.cur = g; DG.pos = 0; DG.posN = 0; dgTick();
+  const t0 = Date.now();
+  const A = await dgAnalyze(g, tok);
+  if (!DG || DG.tok !== tok) return;
+  const D = S.diag;
+  D.edge = D.edge.filter(id => id !== g.id).concat(g.id).slice(-30);
+  DG.done++;
+  if (A) {
+    const sum = dgSummary(A, g);
+    dgFold(D, sum); D.at = Date.now();
+    DG.games++; DG.last = sum;
+    DG.msPer = DG.msPer ? DG.msPer * 0.8 + (Date.now() - t0) * 0.2 : Date.now() - t0;
+    for (const e of sum.e) DG.found[e[1]] = (DG.found[e[1]] || 0) + 1;
+    cntAdd('dgGames');
+  }
 }
 async function dgAnalyze(g, tok) {
   const A = hydrate({ v: 2, id: g.id, pgn: stripComments(g.pgn), userColor: g.userColor, opp: g.opp, oppRating: g.oppRating, userResult: g.userResult, timeClass: g.timeClass, date: g.date, depth: DG_DEPTH });
@@ -640,43 +831,58 @@ async function dgAnalyze(g, tok) {
     A.cps[i] = Math.round(ev.cp); A.best[i] = ev.best; A.cps2[i] = null; A.pvs[i] = pvStr(ev.pv);
     if (DG && DG.tok === tok) { DG.pos = i + 1; if (i % 4 === 3) dgTick(); }
   }
-  classifyAnalysis(A); pushMine(A);
+  classifyAnalysis(A);
+  // solo los errores de partidas recientes van a tu práctica (los de hace años ya no te representan)
+  if (!g.ts || g.ts > Date.now() - DG_MINE_DAYS * DAY_MS) pushMine(A);
+  if ((A.counts[A.userColor] || {}).brilliant) cntAdd('brill');
   // en memoria para abrirla al instante desde el reporte (solo en esta sesión)
   AZ.cache[A.id] = A;
-  const ks = Object.keys(AZ.cache); if (ks.length > DG_MAX) delete AZ.cache[ks[0]];
+  const ks = Object.keys(AZ.cache); if (ks.length > DG_CACHE) delete AZ.cache[ks[0]];
   return A;
 }
-function dgPause() { if (!DG) return; DG.tok = null; DG.paused = true; dgRender(); }
+function dgPause() { if (!DG) return; DG.tok = null; DG.paused = true; dgWake(false); dgRender(); }
 function dgResume() {
   if (!DG || !DG.paused) return;
-  DG.paused = false; DG.t0 = Date.now(); DG.frac0 = DG.total ? DG.done / DG.total : 0;
+  DG.paused = false; DG.err = null; DG.t0 = Date.now(); DG.done0 = DG.done;
   const tok = DG.tok = {}; dgRun(tok);
 }
 function dgRender() { if (currentTab === 'analyze' && AZ.view === 'diag-run') renderAnalyze(); }
+// cuántas faltan (aproximado) en la fase actual
+function dgLeft() {
+  if (!DG) return null;
+  if (DG.phase === 'new') return DG.todo.length;
+  if (DG.phase === 'old') { const D = S.diag; return D && D.total ? Math.max(0, D.total - D.n) : null; }
+  return null;
+}
 // Lo que dice Karen mientras revisa
 function dgLine() {
   if (!DG) return '';
   if (DG.err) return DG.err;
   if (DG.phase === 'fetch') return `Estoy trayendo tus partidas de ${DG.platform === 'lichess' ? 'Lichess' : 'Chess.com'}…`;
-  if (DG.paused) return `Pausé la revisión en la partida ${DG.done + 1} de ${DG.total}. Lo que ya revisé está guardado.`;
-  if (!DG.total) return 'No hay partidas nuevas desde tu último diagnóstico.';
+  if (DG.paused) return `Pausé la revisión. Lo que ya revisé está guardado: sigo justo donde me quedé cuando quieras, aunque cierres la app.`;
   const g = DG.cur, L = DG.last;
-  let t = g ? `Partida ${Math.min(DG.done + 1, DG.total)} de ${DG.total}: contra ${g.opp || 'tu rival'}${g.userResult === 'win' ? ', que ganaste' : g.userResult === 'loss' ? ', que perdiste' : ''}.` : '';
+  let t = g ? `Partida del ${g.date || 'día que la jugaste'} contra ${g.opp || 'tu rival'}${g.userResult === 'win' ? ', que ganaste' : g.userResult === 'loss' ? ', que perdiste' : ''}.` : '';
   if (L) {
     const bl = L.e.filter(e => e[0] === 'blunder').length;
-    t += L.e.length === 0 ? ` En la anterior no encontré errores: ¡bien!` : bl ? ` En la anterior encontré ${bl} ${bl > 1 ? 'errores graves' : 'error grave'}.` : ` En la anterior encontré ${L.e.length} ${L.e.length > 1 ? 'errores' : 'error'}.`;
+    t += L.e.length === 0 ? ' En la anterior no encontré errores: ¡bien!' : bl ? ` En la anterior encontré ${bl} ${bl > 1 ? 'errores graves' : 'error grave'}.` : ` En la anterior encontré ${L.e.length} ${L.e.length > 1 ? 'errores' : 'error'}.`;
   }
   return t;
 }
 function dgTick(gameDone) {
   const bar = $('#dg-bar'), txt = $('#dg-txt'), chips = $('#dg-chips');
   if (!DG) return;
-  const frac = DG.total ? (DG.done + (DG.posN ? DG.pos / DG.posN : 0)) / DG.total : 0;
-  if (bar) bar.style.width = (100 * frac) + '%';
+  const D = S.diag, left = dgLeft();
+  const cur = DG.posN ? DG.pos / DG.posN : 0;
+  let frac = 0;
+  if (DG.phase === 'new') frac = DG.total ? (DG.done + cur) / Math.max(1, DG.total) : 0;
+  else if (DG.phase === 'old') frac = D && D.total ? Math.min(1, (D.n + cur) / D.total) : 0;
+  if (bar) { bar.style.width = (100 * frac) + '%'; bar.parentNode.classList.toggle('indet', DG.phase === 'fetch' || !!DG.fetching || (DG.phase === 'old' && !(D && D.total))); }
   if (txt) {
-    // lo que falta se calcula con lo revisado desde que empezó (o se reanudó) esta vuelta
-    const run = frac - (DG.frac0 || 0), ms = Date.now() - DG.t0, left = !DG.paused && run > 0.04 ? Math.round(ms / run * (1 - frac) / 1000) : null;
-    txt.textContent = `${DG.done} de ${DG.total} partidas` + (left != null ? ` · faltan unos ${left < 60 ? left + ' s' : Math.ceil(left / 60) + ' min'}` : '');
+    const ms = DG.msPer && left != null && !DG.paused ? Math.round(DG.msPer * left / 1000) : null;
+    const eta = ms == null ? '' : ms < 60 ? ` · faltan unos ${ms} s` : ms < 3600 ? ` · faltan unos ${Math.ceil(ms / 60)} min` : ` · faltan unas ${(ms / 3600).toFixed(ms < 36000 ? 1 : 0).replace('.', ',')} h`;
+    txt.textContent = DG.phase === 'fetch' || DG.fetching ? 'Buscando partidas…'
+      : DG.phase === 'new' ? `${DG.done} de ${DG.total} partidas nuevas${eta}`
+        : `${D ? D.n : 0} revisadas${left ? ` · quedan unas ${left}` : ''}${eta}`;
   }
   // los tipos de error que va encontrando: los nuevos aparecen y los que suben dan un saltito
   if (chips && gameDone) {
@@ -695,7 +901,7 @@ function renderDiagRun(root) {
   root.append(h('div', { class: 'play-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Volver', onclick: () => { AZ.view = 'home'; AZ.dgSay = null; renderAnalyze(); } }, icon('i-close')),
     h('div', { class: 't' }, h('div', { class: 'k' }, 'Diagnóstico de Karen'), h('h2', null, D ? 'Partidas de ' + D.user : 'Diagnóstico'))));
-  if (!D) { AZ.view = S.diag ? 'diag' : 'home'; return renderAnalyze(); }
+  if (!D) { AZ.view = S.diag && S.diag.n ? 'diag' : 'home'; return renderAnalyze(); }
   const on = Mascot.enabled(), fig = on ? new KarenFig(DG_VIEW) : null, p = h('p'), ty = new Typer();
   if (fig) fig.pose(D.err ? { mood: 'worry', prop: 'glasses' } : D.paused ? { mood: 'idle', prop: 'glasses' } : { mood: 'think', prop: ['glasses', 'magnifier'] });
   // si llega otra frase mientras escribe, la dice al terminar (no se corta a media palabra)
@@ -709,15 +915,16 @@ function renderDiagRun(root) {
   root.append(h('div', { class: 'dg-run' + (on ? '' : ' plain') },
     on ? h('div', { class: 'dg-fig', 'aria-hidden': 'true' }, fig.body) : null,
     h('div', { class: (on ? 'speech ' : 'caption ') + 'dg-say', role: 'status', 'aria-live': 'polite', onclick: () => ty.cur && ty.finish() }, on ? h('span', { class: 'm-name' }, MASCOT.name) : null, p)));
-  if (!D.err) {
-    root.append(h('div', { class: 'card stack dg-prog' },
-      h('div', { class: 'progress' }, h('div', { id: 'dg-bar' })),
-      h('div', { class: 'muted', id: 'dg-txt', style: { fontSize: '14px' } }, D.phase === 'fetch' ? 'Buscando partidas…' : ''),
-      h('div', { class: 'dg-chips', id: 'dg-chips' }, DG_ORDER.filter(k => D.found[k]).map(k => h('span', { class: 'theme-tag', 'data-k': k }, `${DG_NAME[k]} · ${D.found[k]}`))),
-      h('div', { class: 'row' }, D.phase === 'run' ? (D.paused ? h('button', { class: 'btn primary', onclick: () => dgResume() }, 'Continuar') : h('button', { class: 'btn', onclick: () => dgPause() }, 'Pausar')) : null,
-        S.diag && S.diag.games.length && D.phase === 'run' ? h('button', { class: 'btn', onclick: () => { AZ.view = 'diag'; renderAnalyze(); } }, 'Ver lo que llevo') : null),
-      h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Todo se calcula en tu dispositivo. Puedes usar el resto de la app mientras reviso; lo que ya revisé queda guardado.')));
-  } else root.append(h('div', { class: 'row', style: { marginTop: '14px' } }, h('button', { class: 'btn primary', onclick: () => { DG = null; AZ.view = 'home'; renderAnalyze(); } }, 'Volver')));
+  const S2 = S.diag;
+  root.append(h('div', { class: 'card stack dg-prog' },
+    h('div', { class: 'dg-phase' }, h('span', { class: 'dg-ph' + (D.phase === 'new' ? ' on' : D.newDone || !S2 || !S2.newest ? ' ok' : '') }, 'Partidas nuevas'),
+      D.mode === 'all' ? h('span', { class: 'dg-ph' + (D.phase === 'old' ? ' on' : '') }, 'Todo tu historial') : null),
+    h('div', { class: 'progress' }, h('div', { id: 'dg-bar' })),
+    h('div', { class: 'muted', id: 'dg-txt', style: { fontSize: '14px' } }, ''),
+    h('div', { class: 'dg-chips', id: 'dg-chips' }, DG_ORDER.filter(k => D.found[k]).map(k => h('span', { class: 'theme-tag', 'data-k': k }, `${DG_NAME[k]} · ${D.found[k]}`))),
+    h('div', { class: 'row' }, D.paused ? h('button', { class: 'btn primary', onclick: () => dgResume() }, icon('i-play'), 'Continuar') : h('button', { class: 'btn', onclick: () => dgPause() }, icon('i-pause'), 'Pausar'),
+      S2 && S2.n ? h('button', { class: 'btn', onclick: () => { AZ.view = 'diag'; renderAnalyze(); } }, 'Ver lo que llevo') : null),
+    h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Todo se calcula en tu dispositivo, unos segundos por partida. Puedes usar el resto de la app mientras reviso, pausar o cerrar: lo revisado queda guardado y sigo justo donde me quedé.')));
   requestAnimationFrame(() => { say(dgLine()); dgTick(true); });
 }
 const DG_VIEW = { x: -40, y: -30, w: 500, h: 470 }; // Karen de la cintura para arriba, con su lupa
@@ -733,94 +940,78 @@ function dgLessonFor(name) {
   for (const [re, id] of DG_OPENING_LESSON) if (re.test(name) && schAll().some(x => x.l.id === id)) return id;
   return null;
 }
+// estadísticas a partir de los totales de todo el historial
 function dgStats(D) {
-  const G = D.games, n = G.length;
-  const st = { n, w: 0, l: 0, d: 0, acc: 0, errs: 0, bl: 0, by: {}, ph: [[0, 0], [0, 0], [0, 0]], lost: {}, winLost: [], saves: [], ops: {}, tc: {} };
-  for (const g of G) {
-    st[g.res === 'win' ? 'w' : g.res === 'loss' ? 'l' : 'd']++; st.acc += g.acc;
-    g.mv.forEach((m, i) => { st.ph[i][0] += m; });
-    for (const e of g.e) {
-      st.errs++; if (e[0] === 'blunder') st.bl++;
-      st.by[e[1]] = (st.by[e[1]] || 0) + 1; st.ph[DG_PH[e[2]]][1]++;
-      if (e[4]) st.lost[e[4]] = (st.lost[e[4]] || 0) + 1;
-    }
-    if (g.mw >= 85 && g.res !== 'win') st.winLost.push(g);
-    if (g.lw <= 15 && g.res !== 'loss') st.saves.push(g);
-    const fam = (g.op || '').split(' · ')[0];
-    if (fam) { const k = g.color + '|' + fam, o = st.ops[k] = st.ops[k] || { fam, color: g.color, n: 0, w: 0, l: 0, d: 0, acc: 0, full: g.op }; o.n++; o[g.res === 'win' ? 'w' : g.res === 'loss' ? 'l' : 'd']++; o.acc += g.acc; }
-    if (g.tc) { const t = st.tc[g.tc] = st.tc[g.tc] || { n: 0, acc: 0, w: 0 }; t.n++; t.acc += g.acc; if (g.res === 'win') t.w++; }
-  }
-  st.acc = n ? Math.round(st.acc / n) : 0;
+  const A = D.agg, n = D.n;
+  const st = { n, w: A.w, l: A.l, d: A.d, acc: n ? Math.round(A.acc / n) : 0, errs: A.errs, bl: A.bl, by: A.by, ph: A.ph, lost: A.lost, ops: A.ops, tc: A.tc, winLostN: A.winLost, savesN: A.saves };
   st.keys = DG_ORDER.filter(k => st.by[k]).sort((a, b) => st.by[b] - st.by[a]);
-  // fase: errores cada cuántas jugadas (solo si hay suficientes jugadas en esa fase)
+  // fase: qué parte de tus jugadas son errores (solo si hay suficientes jugadas en esa fase)
   st.rate = st.ph.map(([m, e]) => (m >= 20 ? e / m : null));
   const rated = st.rate.map((r, i) => [r, i]).filter(x => x[0] != null);
   st.worstPh = rated.length >= 2 ? rated.sort((a, b) => b[0] - a[0])[0][1] : null;
   if (st.worstPh != null && st.rate[st.worstPh] === 0) st.worstPh = null;
+  st.winLost = D.recent.filter(g => g.mw >= 85 && g.res !== 'win');
   return st;
 }
-function dgKarenSays(st) {
+// lo mismo, solo con tus partidas más recientes (para ver si vas mejorando)
+function dgStatsRecent(G) {
+  const st = { n: G.length, acc: 0, bl: 0, errs: 0, by: {} };
+  for (const g of G) { st.acc += g.acc; for (const e of g.e) { st.errs++; if (e[0] === 'blunder') st.bl++; st.by[e[1]] = (st.by[e[1]] || 0) + 1; } }
+  st.acc = st.n ? Math.round(st.acc / st.n) : 0;
+  return st;
+}
+function dgKarenSays(st, D) {
   const kinds = [st.w, st.l, st.d].filter(Boolean).length;
   const res = st.n === 1 ? (st.w ? 'la ganaste' : st.l ? 'la perdiste' : 'terminó en tablas')
     : kinds === 1 ? (st.w ? '¡las ganaste todas!' : st.l ? 'las perdiste todas, pero de ahí se aprende mucho' : 'todas terminaron en tablas')
       : cJoin([st.w && `ganaste ${st.w}`, st.l && `perdiste ${st.l}`, st.d && `empataste ${st.d}`].filter(Boolean));
-  const parts = [`Revisé ${st.n} ${st.n > 1 ? 'partidas' : 'partida'}: ${res}${/!$/.test(res) ? '' : '.'} Tu precisión media es de ${st.acc}%.`];
+  const parts = [`Revisé ${st.n} ${st.n > 1 ? 'partidas' : 'partida'}${D.full ? ', todo tu historial' : ''}: ${res}${/!$/.test(res) ? '' : '.'} Tu precisión media es de ${st.acc}%.`];
   const top = st.keys[0];
   if (top && st.errs >= 3) parts.push(`Lo que más te cuesta: ${DG_LONG[top].toLowerCase()} (${Math.round(100 * st.by[top] / st.errs)}% de tus errores).`);
   else if (!st.errs) parts.push('No encontré errores graves. ¡Impresionante!');
   if (st.worstPh != null) parts.push(`Te equivocas más en ${DG_PH_NAME[st.worstPh]}.`);
-  if (st.winLost.length >= 2) parts.push(`Y ojo: en ${st.winLost.length} partidas ibas ganando y se te escaparon.`);
+  // ¿vas mejorando? tus últimas partidas contra todo tu historial
+  const R = dgStatsRecent(D.recent);
+  if (R.n >= 10 && st.n >= R.n + 20) {
+    const a = st.bl / st.n, b = R.bl / R.n;
+    if (a > 0 && b <= a * 0.8) parts.push(`Y lo mejor: en tus últimas ${R.n} partidas cometes menos errores graves que antes (${b.toFixed(1)} contra ${a.toFixed(1)} por partida). ¡Estás mejorando!`);
+    else if (b >= a * 1.25 && b - a >= 0.2) parts.push(`Ojo: en tus últimas ${R.n} partidas cometes más errores graves que antes (${b.toFixed(1)} contra ${a.toFixed(1)} por partida).`);
+  }
+  if (st.winLostN >= 2) parts.push(`En ${st.winLostN} partidas ibas ganando y se te escaparon.`);
   parts.push('Abajo está tu plan.');
   return parts.join(' ');
 }
-function dgBar(label, n, total, color, sub, extra) {
-  const pct = total ? Math.round(100 * n / total) : 0;
-  // sin consejo, el botón va en la misma línea que el nombre
-  return h('div', { class: 'dg-row' },
-    h('div', { class: 'dg-row-top' }, h('strong', null, label), h('span', { class: 'dg-row-r' }, h('span', { class: 'mono' }, `${n} · ${pct}%`), sub ? null : extra || null)),
-    h('div', { class: 'dg-track' }, h('i', { style: { width: Math.max(3, pct) + '%', background: color || 'var(--mine)' } })),
-    sub ? h('div', { class: 'dg-row-bot' }, h('div', { class: 'dg-sub' }, sub), extra || null) : null);
-}
-function dgGameRow(g) {
-  const can = AZ.cache[g.id] || S.games.some(x => x.id === g.id);
-  const href = /^https:\/\/www\.chess\.com\//.test(g.id) ? g.id : /^li-[A-Za-z0-9]{8}$/.test(g.id) ? 'https://lichess.org/' + g.id.slice(3) : null;
-  const bl = g.e.filter(e => e[0] === 'blunder').length;
-  const meta = [`Precisión ${g.acc}%`, bl ? `${bl} ${bl > 1 ? 'graves' : 'grave'}` : g.e.length ? `${g.e.length} ${g.e.length > 1 ? 'errores' : 'error'}` : 'sin errores', g.tc, g.date].filter(Boolean).join(' · ');
-  const res = g.res || 'draw';
-  return h('div', { class: 'card game' },
-    h('span', { class: 'res ' + res, 'aria-hidden': 'true' }),
-    h('div', { class: 'info' }, h('div', { class: 'vs' }, `vs ${g.opp || '?'}`), h('div', { class: 'meta' }, meta)),
-    can ? h('button', { class: 'btn small', onclick: () => { const A = AZ.cache[g.id] || hydrate(S.games.find(y => y.id === g.id)); if (!A) return; AZ.analysis = A; AZ.idx = 0; AZ.view = 'analysis'; AZ.back = 'diag'; renderAnalyze(); } }, 'Ver')
-      : href ? h('a', { class: 'btn small', href, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir') : null);
-}
-// precisión partida por partida (barras del color del resultado)
-function dgTrend(G) {
-  const W = 1000, H = 160, n = G.length, bw = W / Math.max(n, 1);
-  const svg = svgEl('svg', { class: 'dg-trend', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Precisión en cada partida, de la más vieja a la más nueva' });
-  const avg = G.reduce((a, g) => a + g.acc, 0) / Math.max(1, n);
-  G.forEach((g, i) => {
-    const hh = Math.max(4, (g.acc / 100) * (H - 8));
-    svg.append(svgEl('rect', { x: i * bw + bw * 0.14, y: H - hh, width: bw * 0.72, height: hh, rx: Math.min(6, bw * 0.2), fill: g.res === 'win' ? 'var(--good)' : g.res === 'loss' ? 'var(--bad)' : 'var(--muted)', opacity: '.85' }));
+// precisión media (barras) y errores graves por partida (línea) mes a mes
+function dgMonthsChart(D) {
+  const keys = Object.keys(D.months).sort().slice(-18);
+  if (keys.length < 2) return null;
+  const W = 1000, H = 180, bw = W / keys.length;
+  const svg = svgEl('svg', { class: 'dg-trend dg-months', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Precisión media y errores graves por partida, mes a mes' });
+  const bpg = keys.map(k => { const m = D.months[k]; return m[0] ? m[2] / m[0] : 0; }), maxB = Math.max(1, ...bpg);
+  keys.forEach((k, i) => {
+    const m = D.months[k], acc = m[0] ? m[1] / m[0] : 0, hh = Math.max(4, (acc / 100) * (H - 10));
+    svg.append(svgEl('rect', { class: 'dg-mb', x: i * bw + bw * 0.16, y: H - hh, width: bw * 0.68, height: hh, rx: Math.min(6, bw * 0.18), style: `--i:${i}` }));
   });
-  const y = H - (avg / 100) * (H - 8);
-  svg.append(svgEl('line', { x1: 0, x2: W, y1: y, y2: y, stroke: 'var(--brass)', 'stroke-width': '2.5', 'stroke-dasharray': '8 6', 'vector-effect': 'non-scaling-stroke' }));
-  return svg;
+  let d = '';
+  keys.forEach((k, i) => { const x = i * bw + bw / 2, y = H - 8 - (bpg[i] / maxB) * (H - 28); d += (i ? ' L' : 'M') + x + ' ' + y; });
+  svg.append(svgEl('path', { class: 'dg-ml', d, 'vector-effect': 'non-scaling-stroke' }));
+  const lab = h('div', { class: 'dg-mlab' }, keys.map((k, i) => (i === 0 || i === keys.length - 1 || i === Math.floor(keys.length / 2) ? h('span', { style: { left: (100 * (i + 0.5) / keys.length) + '%' } }, new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString('es-MX', { month: 'short', year: '2-digit' })) : null)));
+  return h('div', { class: 'dg-mwrap' }, svg, lab);
 }
 function renderDiag(root) {
   const D = S.diag;
   root.append(h('div', { class: 'play-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Volver', onclick: () => { AZ.view = 'home'; renderAnalyze(); } }, icon('i-close')),
     h('div', { class: 't' }, h('div', { class: 'k' }, 'Diagnóstico de Karen'), h('h2', null, D ? 'Partidas de ' + D.user : 'Diagnóstico'))));
-  if (!D || !D.games.length) {
+  if (!D || !D.n) {
     root.append(coachNote('Todavía no reviso tus partidas. Escribe tu usuario en el Analizador y pídeme un diagnóstico.', 'point'));
     return;
   }
-  const st = dgStats(D), G = D.games;
-  const first = G[0], last = G[G.length - 1];
-  root.append(h('p', { class: 'muted', style: { marginTop: 0 } }, `${G.length} ${G.length > 1 ? 'partidas' : 'partida'} de ${D.platform === 'lichess' ? 'Lichess' : 'Chess.com'}`
-    + (first.date && last.date ? (first.date === last.date ? `, del ${first.date}` : `, del ${first.date} al ${last.date}`) : '') + '.'));
-  if (dgRunning()) root.append(h('div', { class: 'notice' }, h('strong', null, 'Sigo revisando. '), `Llevo ${DG.done} de ${DG.total}. `, h('button', { class: 'btn small', onclick: () => { AZ.view = 'diag-run'; renderAnalyze(); } }, 'Ver')));
-  root.append(coachNote(dgKarenSays(st), st.errs && st.keys[0] ? 'think' : 'cheer'));
+  const st = dgStats(D), G = D.recent;
+  root.append(h('p', { class: 'muted', style: { marginTop: 0 } }, `${D.n} ${D.n > 1 ? 'partidas' : 'partida'} de ${D.platform === 'lichess' ? 'Lichess' : 'Chess.com'}`
+    + (D.oldest && D.newest ? `, del ${dgDate(D.oldest)} al ${dgDate(D.newest)}` : '') + (D.full ? '. Es todo tu historial.' : D.total > D.n ? `. Faltan unas ${D.total - D.n} más viejas.` : '.')));
+  if (dgRunning() || (DG && DG.paused)) root.append(h('div', { class: 'notice' }, h('strong', null, DG.paused ? 'Revisión en pausa. ' : 'Sigo revisando. '), `Llevo ${D.n}. `, h('button', { class: 'btn small', onclick: () => { AZ.view = 'diag-run'; renderAnalyze(); } }, DG.paused ? 'Continuar' : 'Ver')));
+  root.append(coachNote(dgKarenSays(st, D), st.errs && st.keys[0] ? 'think' : 'cheer'));
   AZ.diagFresh = false;
   // números grandes
   root.append(h('div', { class: 'dg-kpi' },
@@ -830,7 +1021,25 @@ function renderDiag(root) {
   h('div', { class: 'dg-wld', role: 'img', 'aria-label': `${st.w} ganadas, ${st.l} perdidas y ${st.d} tablas` },
     h('div', { class: 'dg-wld-bar' }, [['w', st.w], ['l', st.l], ['d', st.d]].filter(x => x[1]).map(([k, n]) => h('i', { class: k, style: { flexGrow: n } }))),
     h('div', { class: 'dg-wld-t' }, h('span', { class: 'w' }, `${st.w} ${st.w === 1 ? 'ganada' : 'ganadas'}`), h('span', { class: 'l' }, `${st.l} ${st.l === 1 ? 'perdida' : 'perdidas'}`), h('span', { class: 'd' }, `${st.d} tablas`))));
-  if (G.length >= 3) root.append(h('p', { class: 'section-title', style: { marginTop: '20px' } }, 'Tu precisión, partida por partida'), dgTrend(G),
+  // antes y ahora
+  const R = dgStatsRecent(G);
+  if (R.n >= 8 && st.n >= R.n + 10) {
+    const cmp = (label, all, now, fmt, lowerBetter) => {
+      const better = lowerBetter ? now < all * 0.95 : now > all * 1.02, worse = lowerBetter ? now > all * 1.05 : now < all * 0.98;
+      return h('div', { class: 'dg-cmp-row' }, h('span', null, label), h('b', { class: 'mono' }, fmt(all)), h('b', { class: 'mono ' + (better ? 'up' : worse ? 'down' : '') }, fmt(now), better ? ' ▲' : worse ? ' ▼' : ''));
+    };
+    const top = st.keys[0];
+    root.append(h('p', { class: 'section-title', style: { marginTop: '20px' } }, '¿Vas mejorando?'),
+      h('div', { class: 'card dg-cmp' },
+        h('div', { class: 'dg-cmp-row head' }, h('span', null, ''), h('span', null, 'Todo'), h('span', null, `Últimas ${R.n}`)),
+        cmp('Precisión', st.acc, R.acc, v => Math.round(v) + '%', false),
+        cmp('Graves por partida', st.bl / st.n, R.bl / R.n, v => v.toFixed(1), true),
+        top ? cmp(DG_NAME[top], (st.by[top] || 0) / st.n, (R.by[top] || 0) / R.n, v => v.toFixed(1), true) : null));
+  }
+  const mc = dgMonthsChart(D);
+  if (mc) root.append(h('p', { class: 'section-title', style: { marginTop: '20px' } }, 'Mes a mes'), mc,
+    h('div', { class: 'cmp' }, h('span', null, h('i', { style: { background: 'var(--violet)' } }), 'Precisión media'), h('span', null, h('i', { style: { background: 'var(--c-blunder)' } }), 'Errores graves por partida')));
+  else if (G.length >= 3) root.append(h('p', { class: 'section-title', style: { marginTop: '20px' } }, 'Tu precisión, partida por partida'), dgTrend(G),
     h('div', { class: 'cmp' }, h('span', null, h('i', { style: { background: 'var(--good)' } }), 'Ganada'), h('span', null, h('i', { style: { background: 'var(--bad)' } }), 'Perdida'), h('span', null, h('i', { style: { background: 'var(--muted)' } }), 'Tablas'), h('span', null, h('i', { style: { background: 'var(--brass)' } }), 'Tu media')));
 
   // errores más comunes
@@ -873,26 +1082,27 @@ function renderDiag(root) {
     plan.append(step(k++, DG_LONG[key], DG_TIP[key], [pend ? h('button', { class: 'btn small brass', onclick: () => startMineKey(key) }, `Tus errores (${pend})`) : null,
       ...(DG_WORLDS[key] || []).slice(0, 2).map(worldBtn), DG_LESSON[key] ? lessonBtn(DG_LESSON[key]) : null]));
   }
-  if (st.worstPh === 0) plan.append(step(k++, 'Abre mejor tus partidas', 'Tus primeras jugadas te cuestan más que el resto. Repasa los principios: centro, desarrollo y rey a salvo.', [lessonBtn('centro'), lessonBtn('desarrollo'), lessonBtn('trampas')]));
+  if (st.worstPh === 0) plan.append(step(k++, 'Abre mejor tus partidas', 'Tus primeras jugadas te cuestan más que el resto. Repasa los principios y practica tu repertorio de memoria.', [lessonBtn('centro'), lessonBtn('desarrollo'), h('button', { class: 'btn small', onclick: () => { setTab('arena'); repOpen(); } }, 'Repertorio')]));
   else if (st.worstPh === 2) plan.append(step(k++, 'Practica los finales', 'Cuando quedan pocas piezas te equivocas más. Con unas cuantas reglas los finales se vuelven fáciles.', [lessonBtn('cuadrado'), lessonBtn('oposicion'), lessonBtn('ruptura')]));
   else if (st.worstPh === 1) plan.append(step(k++, 'Calcula antes de jugar', 'En el medio juego es donde más fallas. Antes de mover, revisa jaques, capturas y amenazas de los dos lados.', [worldBtn('mix'), lessonBtn('plan')]));
-  if (st.winLost.length >= 2) plan.append(step(k++, 'Remata tus partidas ganadas', `En ${st.winLost.length} partidas ibas ganando y no ganaste. Cuando vayas arriba: cambia piezas, cuida a tu rey y no te apresures.`, [worldBtn('mate1'), worldBtn('defense')]));
+  if (st.winLostN >= 2) plan.append(step(k++, 'Remata tus partidas ganadas', `En ${st.winLostN} partidas ibas ganando y no ganaste. Cuando vayas arriba: cambia piezas, cuida a tu rey y no te apresures. Practica convirtiendo ventajas contra mí.`, [worldBtn('mate1'), h('button', { class: 'btn small', onclick: () => setTab('arena') }, 'Jugar contra Karen')]));
   else if (st.keys[1] && st.by[st.keys[1]] >= 2) { const key = st.keys[1], pend = minePending(key).length; plan.append(step(k++, DG_LONG[key], DG_TIP[key], [pend ? h('button', { class: 'btn small', onclick: () => startMineKey(key) }, `Tus errores (${pend})`) : null, ...(DG_WORLDS[key] || []).slice(0, 2).map(worldBtn)])); }
   if (k === 1) plan.append(step(k++, 'Sigue así', 'No encontré un error que se repita. Sube de nivel en el mapa y juega el modo infinito para seguir afilando tu táctica.', [worldBtn('mix')]));
   root.append(plan);
   // aperturas
-  const ops = Object.values(st.ops).sort((a, b) => b.n - a.n).slice(0, 6);
+  const ops = Object.values(st.ops).sort((a, b) => b.n - a.n).slice(0, 8);
   if (ops.length) {
     root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Tus aperturas'));
     const tb = h('div', { class: 'card dg-ops' });
     for (const o of ops) {
-      const les = dgLessonFor(o.fam);
+      const les = dgLessonFor(o.fam), sc = Math.round(100 * (o.w + o.d / 2) / Math.max(1, o.n));
       tb.append(h('div', { class: 'dg-op' },
         h('span', { class: 'dg-dot ' + o.color, title: o.color === 'w' ? 'Con blancas' : 'Con negras' }),
-        h('div', { class: 'dg-op-t' }, h('strong', null, o.fam), h('span', { class: 'muted' }, `Con ${o.color === 'w' ? 'blancas' : 'negras'} · ${o.n} ${o.n > 1 ? 'partidas' : 'partida'} · ${o.w}-${o.l}-${o.d} · ${Math.round(o.acc / o.n)}%`)),
+        h('div', { class: 'dg-op-t' }, h('strong', null, o.fam), h('span', { class: 'muted' }, `Con ${o.color === 'w' ? 'blancas' : 'negras'} · ${o.n} ${o.n > 1 ? 'partidas' : 'partida'} · ${o.w}-${o.l}-${o.d} · ${Math.round(o.acc / o.n)}%`),
+          h('span', { class: 'dg-op-bar', 'aria-hidden': 'true' }, h('i', { class: sc >= 55 ? 'good' : sc <= 40 ? 'bad' : '', style: { width: sc + '%' } }))),
         les ? h('button', { class: 'btn small', onclick: () => schOpen(les) }, 'Lección') : null));
     }
-    root.append(tb, h('p', { class: 'muted', style: { fontSize: '13px', marginTop: '6px' } }, 'Ganadas-perdidas-tablas y tu precisión media con cada apertura.'));
+    root.append(tb, h('p', { class: 'muted', style: { fontSize: '13px', marginTop: '6px' } }, 'Ganadas-perdidas-tablas, tu precisión media y tu puntuación (la barra) con cada apertura.'));
   }
   // ritmos
   const tcs = Object.entries(st.tc);
@@ -901,44 +1111,75 @@ function renderDiag(root) {
       h('div', { class: 'dg-kpi' }, tcs.sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([t, x]) => h('div', { class: 'card' }, h('div', { class: 'v' }, Math.round(x.acc / x.n) + '%'), h('div', { class: 'l' }, `${t} · ${x.n} ${x.n > 1 ? 'partidas' : 'partida'}`)))));
   }
   if (st.winLost.length) {
-    root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Ventajas que se escaparon'));
+    root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Ventajas que se escaparon (recientes)'));
     const b = h('div', { class: 'games' }); st.winLost.slice(-5).reverse().forEach(g => b.append(dgGameRow(g))); root.append(b);
   }
-  root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Partidas revisadas'));
-  // las 10 más recientes; las demás con un botón
+  root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Tus partidas más recientes'));
   const gl = h('div', { class: 'games' }), all = G.slice().reverse();
   all.slice(0, 10).forEach(g => gl.append(dgGameRow(g))); root.append(gl);
   if (all.length > 10) {
     const more = h('button', { class: 'btn small', style: { marginTop: '10px' }, onclick: () => { all.slice(10).forEach(g => gl.append(dgGameRow(g))); more.remove(); } }, `Ver las ${all.length}`);
     root.append(more);
   }
+  const busy = dgRunning();
   root.append(h('div', { class: 'row', style: { marginTop: '16px' } },
-    h('button', { class: 'btn', disabled: dgRunning() ? true : null, onclick: () => dgStart(D.user, D.platform, D.want || 50) }, 'Revisar partidas nuevas'),
+    h('button', { class: 'btn primary', disabled: busy ? true : null, onclick: () => dgStart(D.user, D.platform, 'new') }, `Diagnosticar nuevas desde el ${dgDate(D.newest)}`),
+    !D.full ? h('button', { class: 'btn', disabled: busy ? true : null, onclick: () => dgStart(D.user, D.platform, 'all') }, 'Seguir con las más viejas') : null,
     h('button', { class: 'btn danger-btn', onclick: () => schModal('¿Borrar el diagnóstico?', 'Se borra el resumen de tus partidas. Tus errores para practicar se quedan.', [
-      ['Borrar', () => { if (DG) DG.tok = null; DG = null; S.diag = null; save(); AZ.view = 'home'; renderAnalyze(); }, 'danger-btn'], ['Cancelar', null, 'primary']]) }, 'Borrar diagnóstico')),
-  h('p', { class: 'credits' }, `Revisado con ${engine.name || 'Stockfish'} a profundidad ${DG_DEPTH}. Para ver una partida con todo detalle, ábrela desde "Buscar mis partidas".`));
+      ['Borrar', () => { if (DG) { DG.tok = null; dgWake(false); } DG = null; S.diag = null; save(); AZ.view = 'home'; renderAnalyze(); }, 'danger-btn'], ['Cancelar', null, 'primary']]) }, 'Borrar diagnóstico')),
+  h('p', { class: 'credits' }, `Revisado con ${engine.name || 'Stockfish'} a profundidad ${DG_DEPTH}. Los errores de tus partidas de los últimos ${DG_MINE_DAYS} días también quedan en tu práctica.`));
 }
 // tarjeta del diagnóstico en el inicio del Analizador
 function diagCard(userInput) {
-  const D = S.diag, run = dgRunning() || (DG && DG.paused);
+  const D = S.diag && S.diag.n ? S.diag : null, run = dgRunning() || (DG && DG.paused);
   const fig = Mascot.enabled() ? new KarenFig(KHEAD) : null;
   if (fig) fig.pose({ mood: run ? 'think' : 'point', prop: 'glasses' });
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Cuántas partidas' });
-  const want = AZ.dgWant || (D && D.want) || 50;
-  for (const n of DG_COUNTS) seg.append(h('button', { type: 'button', 'aria-pressed': want === n ? 'true' : 'false', onclick: () => { AZ.dgWant = n; $$('button', seg).forEach(b => b.setAttribute('aria-pressed', b.textContent === String(n) ? 'true' : 'false')); } }, String(n)));
-  const go = () => dgStart(userInput ? userInput.value : S.settings.user, S.settings.platform, AZ.dgWant || (D && D.want) || 50);
+  const user = () => (userInput ? userInput.value : S.settings.user);
   let body;
-  if (run) body = [h('p', null, DG.paused ? `Pausé la revisión de las partidas de ${DG.user} (${DG.done} de ${DG.total}).` : `Estoy revisando las partidas de ${DG.user}: llevo ${DG.done} de ${DG.total || '…'}.`),
+  if (run) body = [h('p', null, DG.paused ? `Pausé la revisión de las partidas de ${DG.user} (llevo ${S.diag ? S.diag.n : 0}).` : `Estoy revisando las partidas de ${DG.user}: llevo ${S.diag ? S.diag.n : 0}.`),
     h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { AZ.view = 'diag-run'; renderAnalyze(); } }, DG.paused ? 'Continuar' : 'Ver cómo voy'))];
-  else if (D && D.games.length) {
+  else if (D) {
     const st = dgStats(D), top = st.keys[0];
-    body = [h('p', null, (AZ.diagReady ? '¡Listo! ' : '') + `Revisé ${st.n} partidas de ${D.user}.` + (top ? ` Tu error más común: ${DG_LONG[top].toLowerCase()}.` : '')),
+    body = [h('p', null, (AZ.diagReady ? '¡Listo! ' : '') + `Revisé ${st.n} partidas de ${D.user}${D.full ? ' (todo tu historial)' : ''}.` + (top ? ` Tu error más común: ${DG_LONG[top].toLowerCase()}.` : '')),
       h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => { AZ.diagReady = false; AZ.view = 'diag'; renderAnalyze(); } }, 'Ver mi diagnóstico'),
-        h('button', { class: 'btn small', onclick: () => dgStart(D.user, D.platform, D.want || 50) }, 'Revisar nuevas'))];
-  } else body = [h('p', null, 'Reviso de una vez tus últimas partidas y te digo qué errores repites, en qué parte de la partida fallas más y qué practicar.'),
-    h('div', { class: 'row' }, h('span', { style: { fontWeight: 700, fontSize: '14px' } }, 'Partidas'), seg),
-    h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: go }, 'Hacer mi diagnóstico'), userInput ? h('span', { class: 'muted', style: { fontSize: '13px' } }, 'Con el usuario de arriba.') : null)];
+        h('button', { class: 'btn small', onclick: () => dgStart(D.user, D.platform, 'new') }, `Nuevas desde el ${dgDate(D.newest)}`),
+        !D.full ? h('button', { class: 'btn small', onclick: () => dgStart(D.user, D.platform, 'all') }, 'Seguir con las viejas') : null)];
+  } else body = [h('p', null, 'Reviso todo tu historial de partidas y te digo qué errores repites, en qué parte de la partida fallas, si vas mejorando y qué practicar. Puedes pausar y seguir otro día: siempre sigo donde me quedé.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn brass', onclick: () => dgStart(user(), S.settings.platform, 'all') }, 'Diagnosticar todo mi historial'), userInput ? h('span', { class: 'muted', style: { fontSize: '13px' } }, 'Con el usuario de arriba.') : null)];
   return h('div', { class: 'card diag-card' + (fig ? '' : ' plain') },
     fig ? h('div', { class: 'k-face', 'aria-hidden': 'true' }, fig.body) : null,
     h('div', { class: 'dgc-body' }, h('strong', { class: 'dgc-title' }, 'Diagnóstico de Karen'), body));
+}
+function dgBar(label, n, total, color, sub, extra) {
+  const pct = total ? Math.round(100 * n / total) : 0;
+  // sin consejo, el botón va en la misma línea que el nombre
+  return h('div', { class: 'dg-row' },
+    h('div', { class: 'dg-row-top' }, h('strong', null, label), h('span', { class: 'dg-row-r' }, h('span', { class: 'mono' }, `${n} · ${pct}%`), sub ? null : extra || null)),
+    h('div', { class: 'dg-track' }, h('i', { style: { width: Math.max(3, pct) + '%', background: color || 'var(--mine)' } })),
+    sub ? h('div', { class: 'dg-row-bot' }, h('div', { class: 'dg-sub' }, sub), extra || null) : null);
+}
+function dgGameRow(g) {
+  const can = AZ.cache[g.id] || S.games.some(x => x.id === g.id);
+  const href = /^https:\/\/www\.chess\.com\//.test(g.id) ? g.id : /^li-[A-Za-z0-9]{8}$/.test(g.id) ? 'https://lichess.org/' + g.id.slice(3) : null;
+  const bl = g.e.filter(e => e[0] === 'blunder').length;
+  const meta = [`Precisión ${g.acc}%`, bl ? `${bl} ${bl > 1 ? 'graves' : 'grave'}` : g.e.length ? `${g.e.length} ${g.e.length > 1 ? 'errores' : 'error'}` : 'sin errores', g.tc, g.date].filter(Boolean).join(' · ');
+  const res = g.res || 'draw';
+  return h('div', { class: 'card game' },
+    h('span', { class: 'res ' + res, 'aria-hidden': 'true' }),
+    h('div', { class: 'info' }, h('div', { class: 'vs' }, `vs ${g.opp || '?'}`), h('div', { class: 'meta' }, meta)),
+    can ? h('button', { class: 'btn small', onclick: () => { const A = AZ.cache[g.id] || hydrate(S.games.find(y => y.id === g.id)); if (!A) return; AZ.analysis = A; AZ.idx = 0; AZ.view = 'analysis'; AZ.back = 'diag'; renderAnalyze(); } }, 'Ver')
+      : href ? h('a', { class: 'btn small', href, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir') : null);
+}
+// precisión partida por partida (barras del color del resultado)
+function dgTrend(G) {
+  const W = 1000, H = 160, n = G.length, bw = W / Math.max(n, 1);
+  const svg = svgEl('svg', { class: 'dg-trend', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Precisión en cada partida, de la más vieja a la más nueva' });
+  const avg = G.reduce((a, g) => a + g.acc, 0) / Math.max(1, n);
+  G.forEach((g, i) => {
+    const hh = Math.max(4, (g.acc / 100) * (H - 8));
+    svg.append(svgEl('rect', { x: i * bw + bw * 0.14, y: H - hh, width: bw * 0.72, height: hh, rx: Math.min(6, bw * 0.2), fill: g.res === 'win' ? 'var(--good)' : g.res === 'loss' ? 'var(--bad)' : 'var(--muted)', opacity: '.85' }));
+  });
+  const y = H - (avg / 100) * (H - 8);
+  svg.append(svgEl('line', { x1: 0, x2: W, y1: y, y2: y, stroke: 'var(--brass)', 'stroke-width': '2.5', 'stroke-dasharray': '8 6', 'vector-effect': 'non-scaling-stroke' }));
+  return svg;
 }

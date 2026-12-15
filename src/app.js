@@ -31,6 +31,8 @@ if (FRAMED) {
   document.body.append(h('div', { class: 'framed-msg' }, h('p', null, 'Por seguridad, De Peón a Rey solo funciona en su propia pestaña.'),
     h('a', { class: 'btn primary', href: location.href, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir en una pestaña nueva')));
 }
+// elemento SVG con hijos
+function svgN(tag, attrs, ...kids) { const e = svgEl(tag, attrs); e.append(...kids.filter(Boolean)); return e; }
 function svgEl(tag, attrs) {
   const el = document.createElementNS(SVGNS, tag);
   for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
@@ -89,7 +91,7 @@ function nonPawnMaterial(fen) {
 
 // ---------------------------------------------------------------- estado
 const KEY = 'peonarey.v1';
-const MAX_LIVES = 5, LIFE_MS = 20 * 60 * 1000;
+const MAX_LIVES = 5, LIFE_MS = 30 * 60 * 1000; // 5 vidas; se recupera una cada 30 minutos
 // Rangos: la pieza asciende con el rating táctico. El rango alcanzado nunca baja.
 // Cada rango pide rating Y mundos completados; Rey además pide todos los niveles con 3 estrellas.
 const RANKS = [
@@ -106,7 +108,8 @@ function defaultState() {
     themeStats: {}, review: [], mine: [], games: [], streak: { last: null, days: 0 }, solved: 0,
     settings: { platform: 'chesscom', user: '', depth: 16 }, lessonsOpen: {}, savedAt: 0, rankMax: 0, daily: {},
     school: { done: {}, needBasics: false, skip: false, titles: [] },
-    inf: { best: 0, bestLv: 0, bestRun: 0, runs: 0, total: 0 }, duel: duelDefault(), diag: null };
+    inf: { best: 0, bestLv: 0, bestRun: 0, runs: 0, total: 0 }, duel: duelDefault(), diag: null,
+    srs: {}, plan: null, week: null, ach: {}, cnt: {}, play: playDefault(), vis: {}, rep: {}, run: null };
 }
 // Duelo de Karen (nivel secreto): si ya vio la cinemática, el escalón más alto que venció (-1 = ninguno), victorias,
 // derrotas y tablas por escalón, derrotas seguidas, el escalón y color elegidos, la partida en curso y las últimas.
@@ -146,6 +149,27 @@ function normalizeState(d) {
   st.duel = normalizeDuel(st.duel);
   st.diag = normalizeDiag(st.diag); // diagnóstico de Karen (resumen de tus partidas)
   st.mine = Array.isArray(st.mine) ? st.mine.filter(m => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.fen === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m.best) && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m.played)).slice(-MINE_MAX) : [];
+  st.review = Array.isArray(st.review) ? st.review.filter(id => typeof id === 'string').slice(-60) : [];
+  st.lives = clamp(Math.floor(+st.lives || 0), 0, MAX_LIVES);
+  // repaso espaciado: lo que ya estaba por repasar entra para hoy
+  st.srs = srsNormalize(st.srs);
+  for (const id of st.review) if (!st.srs['p:' + id]) st.srs['p:' + id] = [0, 0];
+  for (const m of st.mine) if (!m.mastered && !st.srs['m:' + m.id]) st.srs['m:' + m.id] = [Math.min(2, m.wins || 0), 0];
+  st.play = normalizePlay(st.play);
+  const natObj = (o, keyRe, max) => { const out = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (keyRe.test(k) && Number.isFinite(+v) && +v > 0) out[k] = Math.min(max, Math.floor(+v)); return out; };
+  st.cnt = natObj(st.cnt, /^[a-zA-Z]{1,12}$/, 1e9);
+  st.ach = natObj(st.ach, /^[a-z0-9]{1,12}$/, 9e15);
+  st.vis = natObj(st.vis, /^(c|cb|l|n)$/, 1e6);
+  const rep = {};
+  if (st.rep && typeof st.rep === 'object') for (const [k, v] of Object.entries(st.rep)) if (/^[a-z0-9-]{1,40}$/.test(k) && v && typeof v === 'object')
+    rep[k] = { b: clamp(Math.floor(+v.b || 0), 0, SRS_GRAD), d: Number.isFinite(+v.d) ? Math.max(0, +v.d) : 0, n: clamp(Math.floor(+v.n || 0), 0, 1e6), m: !!v.m };
+  st.rep = rep;
+  const w = st.week;
+  st.week = w && typeof w === 'object' && typeof w.k === 'string' ? { k: w.k.slice(0, 10), n: clamp(Math.floor(+w.n || 0), 0, 1e6), goal: WEEK_GOALS.includes(+w.goal) ? +w.goal : 50, hit: !!w.hit } : null;
+  const pl = st.plan;
+  st.plan = pl && typeof pl === 'object' && typeof pl.d === 'string' && Array.isArray(pl.t)
+    ? { d: pl.d.slice(0, 10), all: !!pl.all, t: pl.t.filter(x => x && PLAN_NAME[x.k]).slice(0, 5).map(x => ({ k: x.k, done: !!x.done, w: typeof x.w === 'string' ? x.w.slice(0, 20) : undefined, id: typeof x.id === 'string' ? x.id.slice(0, 40) : undefined })) } : null;
+  st.run = st.run && typeof st.run === 'object' && typeof st.run.dev === 'string' && Number.isFinite(+st.run.at) ? { dev: st.run.dev.slice(0, 20), k: st.run.k === 'skip' ? 'skip' : 'level', at: +st.run.at } : null;
   return st;
 }
 // JSON.parse que descarta claves peligrosas (__proto__, constructor, prototype) de datos guardados
@@ -159,7 +183,7 @@ function loadState() {
   return defaultState();
 }
 function localSave() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* sin almacenamiento local */ } }
-function save() { S.savedAt = Date.now(); localSave(); scheduleCloud(); }
+function save() { S.savedAt = Date.now(); localSave(); scheduleCloud(); achCheck(); }
 
 // Sincronización con la nube (solo con cuentas activadas). Sin cuenta basta con localStorage.
 let cloud = null, cloudTimer = null;
@@ -171,7 +195,8 @@ function progressScore(st) {
   const games = a => (Array.isArray(a) ? a.reduce((x, v) => x + (+v || 0), 0) : 0);
   return sum(st.levels) * 10 + sum(sc.done) * 10 + (st.solved || 0) + (st.ratingN || 0) + (inf.total || 0) + (inf.best || 0)
     + (st.mine || []).length * 2 + (st.games || []).length * 2 + Object.keys(st.daily || {}).length * 3
-    + ((du.best == null ? -1 : du.best) + 1) * 40 + (games(du.w) + games(du.l) + games(du.d)) * 5;
+    + ((du.best == null ? -1 : du.best) + 1) * 40 + (games(du.w) + games(du.l) + games(du.d)) * 5
+    + Object.keys(st.ach || {}).length * 5 + (st.play ? games(st.play.w) + games(st.play.l) + games(st.play.d) : 0) * 3 + (st.diag && st.diag.n ? st.diag.n : 0);
 }
 // Une dos copias del progreso de la misma cuenta (la de este dispositivo y la de la nube) sin perder avance.
 // Un reinicio hecho a propósito (epoch más alto) manda. Si no, se queda la copia con más avance y de la otra
@@ -193,8 +218,16 @@ function mergeStates(a, b) {
   const dw = win.duel = normalizeDuel(win.duel), dl = normalizeDuel(lose.duel);
   dw.seen = dw.seen || dl.seen; dw.best = Math.max(dw.best, dl.best);
   for (const k of ['w', 'l', 'd']) dw[k] = dw[k].map((v, i) => Math.max(v, dl[k][i]));
-  // diagnóstico: se queda el más reciente
-  if (lose.diag && (!win.diag || (lose.diag.at || 0) > (win.diag.at || 0))) win.diag = lose.diag;
+  // diagnóstico: se queda el que revisó más partidas (y si empatan, el más reciente)
+  if (lose.diag && (!win.diag || (lose.diag.n || 0) > (win.diag.n || 0) || ((lose.diag.n || 0) === (win.diag.n || 0) && (lose.diag.at || 0) > (win.diag.at || 0)))) win.diag = lose.diag;
+  // logros, contadores, partidas contra Karen, visión y repertorio: solo suben
+  win.ach = win.ach || {}; for (const [k, v] of Object.entries(lose.ach || {})) if (!win.ach[k] || v < win.ach[k]) win.ach[k] = v;
+  win.cnt = win.cnt || {}; up(win.cnt, lose.cnt);
+  win.vis = win.vis || {}; up(win.vis, lose.vis);
+  const pw = win.play = normalizePlay(win.play), plo = normalizePlay(lose.play);
+  for (const k of ['w', 'l', 'd', 'cw']) pw[k] = pw[k].map((v, i) => Math.max(v, plo[k][i]));
+  win.rep = win.rep || {};
+  for (const [k, v] of Object.entries(lose.rep || {})) { const x = win.rep[k]; if (!x || (v.m && !x.m) || (!x.m && v.b > x.b)) win.rep[k] = v; }
   return win;
 }
 // Reemplaza el contenido de S sin cambiar el objeto, para que nada que lo tenga guardado quede apuntando a una copia vieja.
@@ -207,7 +240,7 @@ async function cloudMerge() {
   const remote = normalizeState(safeParse(d.state)); remote.savedAt = d.savedAt || remote.savedAt || 0;
   const merged = mergeStates(S, remote);
   if (merged === S) return false;
-  adoptState(merged); S.savedAt = Date.now(); localSave();
+  adoptState(merged); if (!session) S.run = null; S.savedAt = Date.now(); localSave();
   return true;
 }
 async function cloudSave() {
@@ -248,9 +281,11 @@ function syncLives() {
     S.lives = Math.min(MAX_LIVES, S.lives + n);
     S.livesTs = S.lives >= MAX_LIVES ? Date.now() : S.livesTs + n * LIFE_MS;
     save();
+    // con la app abierta, la vida que llega se oye y el corazón da un saltito
+    if (booted && !hasPlus()) { lifeGainAt = Date.now(); Sound.play('heartgain'); }
   }
 }
-let hurtAt = 0;
+let hurtAt = 0, lifeGainAt = 0, booted = false;
 function loseLife() { syncLives(); if (S.lives >= MAX_LIVES) S.livesTs = Date.now(); S.lives = Math.max(0, S.lives - 1); hurtAt = Date.now(); save(); renderChips(); }
 function nextLifeIn() { return Math.max(0, LIFE_MS - (Date.now() - S.livesTs)); }
 function fmtMs(ms) { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
@@ -259,6 +294,7 @@ function touchStreak() {
   const y = new Date(); y.setDate(y.getDate() - 1);
   S.streak.days = S.streak.last === todayStr(y) ? S.streak.days + 1 : 1;
   S.streak.last = t;
+  setTimeout(() => streakFx(S.streak.days), 600);
 }
 function streakDays() {
   if (!S.streak.last) return 0;
@@ -376,11 +412,17 @@ class Board {
     this.build();
     this.el.addEventListener('pointerdown', e => this.down(e));
     this.el.addEventListener('contextmenu', e => e.preventDefault());
+    // con teclado: flechas para moverte por las casillas, Enter o espacio para tomar y soltar, Escape para soltar
+    this.el.tabIndex = 0; this.el.setAttribute('aria-roledescription', 'tablero'); this.kb = null;
+    this.el.addEventListener('keydown', e => this.key(e));
+    this.el.addEventListener('blur', () => { if (this.kb && this.sqs[this.kb]) this.sqs[this.kb].classList.remove('kb'); });
+    this.el.addEventListener('focus', () => { if (this.kb && this.sqs[this.kb] && this.el.matches(':focus-visible')) this.sqs[this.kb].classList.add('kb'); });
     // al dibujar con el dedo la página no se desplaza
     this.el.addEventListener('touchmove', e => { if (this.annDrag && e.cancelable) e.preventDefault(); }, { passive: false });
   }
   build() {
     this.el.textContent = ''; this.sqs = {};
+    if (this.kb) setTimeout(() => { if (this.sqs[this.kb] && document.activeElement === this.el) this.sqs[this.kb].classList.add('kb'); }, 0);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const file = this.orient === 'w' ? c : 7 - c, rank = this.orient === 'w' ? 7 - r : r;
       const name = 'abcdefgh'[file] + (rank + 1);
@@ -391,6 +433,26 @@ class Board {
     }
   }
   setPick(fn) { this.pickMode = fn || null; this.el.classList.toggle('picking', !!fn); }
+  key(e) {
+    if (this.noKeys) return;
+    const k = e.key, dirs = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+    if (!dirs[k] && k !== 'Enter' && k !== ' ' && k !== 'Escape') return;
+    if (!this.interactive && !this.pickMode && k !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (!this.kb) { const turn = this.fen.split(' ')[1]; this.kb = turn === 'b' ? 'e7' : 'e2'; }
+    if (dirs[k]) {
+      const s = this.orient === 'w' ? 1 : -1, f = 'abcdefgh'.indexOf(this.kb[0]) + dirs[k][0] * s, r = +this.kb[1] + dirs[k][1] * s;
+      if (f < 0 || f > 7 || r < 1 || r > 8) return;
+      if (this.sqs[this.kb]) this.sqs[this.kb].classList.remove('kb');
+      this.kb = 'abcdefgh'[f] + r;
+    } else if (k === 'Escape') { this.deselect(); }
+    else if (this.pickMode) this.pickMode(this.kb);
+    else if (this.sel && this.targets.includes(this.kb)) this.tryMove(this.sel, this.kb);
+    else { const p = parseFen(this.fen)[this.kb], turn = this.fen.split(' ')[1]; if (p && p[0] === turn) { Sound.play('select'); this.select(this.kb); } else this.deselect(); }
+    if (this.sqs[this.kb]) this.sqs[this.kb].classList.add('kb');
+    const p = parseFen(this.fen)[this.kb];
+    this.el.setAttribute('aria-label', `Tablero. ${this.kb}${p ? ': ' + PIECE_ES[p[1]] + (p[0] === 'w' ? ' de las blancas' : ' de las negras') : ', vacía'}${this.sel ? '. Seleccionada: ' + this.sel : ''}`);
+  }
   setInteractive(on) { this.interactive = on; this.el.classList.toggle('interactive', on); if (!on) this.deselect(); }
   flip(color) { if (color === this.orient) return; this.orient = color; this.build(); this.setPosition(this.fen, { last: this.last }); this.drawAnn(); }
   pieceAt(sq) { return this.sqs[sq] && this.sqs[sq].querySelector('.pc:not(.cap-out)'); }
@@ -833,7 +895,7 @@ class Engine {
   newGame() { if (this.w) { this.w.postMessage('ucinewgame'); this.w.postMessage('isready'); } }
 }
 const engine = new Engine();
-const APP_VERSION = '2.9';
+const APP_VERSION = '2.10';
 
 // ---------------------------------------------------------------- sonido y celebraciones
 // Sonidos sintetizados con Web Audio: no hay archivos que descargar y funcionan sin conexión.
@@ -953,6 +1015,22 @@ const Sound = {
           [523.3, 659.3].forEach(f => this.tone(t, f, 0.4, 0.045, 'triangle'));
           [493.9, 587.3].forEach(f => this.tone(t + 0.3, f, 0.7, 0.045, 'triangle'));
           break;
+        // ---- vidas, logros, racha, plan y reloj
+        case 'heartbreak':
+          this.click(t, 700, 0.3); this.noiseSweep(t, 0.16, 3200, 900, 0.05, 'bandpass', 2);
+          this.tone(t + 0.05, 587, 0.18, 0.07, 'triangle', 440); this.tone(t + 0.22, 392, 0.42, 0.07, 'triangle', 262); this.tone(t + 0.22, 196, 0.42, 0.04, 'sine', 131);
+          break;
+        case 'achieve':
+          [784, 988, 1175, 1568].forEach((f, i) => { this.tone(t + i * 0.07, f, 0.3, 0.06, 'triangle'); this.tone(t + i * 0.07, f * 2, 0.18, 0.015, 'sine'); });
+          this.tone(t + 0.32, 2093, 0.7, 0.035, 'sine'); this.noiseSweep(t + 0.28, 0.6, 9000, 6000, 0.02, 'highpass', 0.7);
+          break;
+        case 'streak': this.noiseSweep(t, 0.5, 300, 2600, 0.05, 'bandpass', 1.2, true); [523, 659, 880].forEach((f, i) => this.tone(t + 0.32 + i * 0.06, f, 0.3, 0.05, 'triangle')); break;
+        case 'tick': this.click(t, 3800, 0.12); break;
+        case 'planDone':
+          [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(t + i * 0.08, f, 0.32, 0.06, 'triangle'));
+          [1047, 1319, 1568].forEach(f => this.tone(t + 0.45, f, 0.9, 0.035, 'sine')); this.noiseSweep(t + 0.42, 0.9, 9000, 6000, 0.025, 'highpass', 0.7);
+          break;
+        case 'taskdone': this.tone(t, 880, 0.1, 0.05, 'triangle'); this.tone(t + 0.07, 1320, 0.22, 0.05, 'triangle'); break;
         case 'nope': this.tone(t, 300, 0.09, 0.05, 'triangle', 240); this.tone(t + 0.08, 240, 0.12, 0.045, 'triangle', 200); break;
         // modo infinito: perder y recuperar corazón, subir de nivel y la racha que sube de tono con cada acierto
         case 'heartloss': this.tone(t, 523, 0.16, 0.07, 'triangle', 392); this.tone(t + 0.12, 330, 0.3, 0.07, 'triangle', 247); break;
@@ -1971,28 +2049,32 @@ function showView(name) {
   if (SCH_TY && name !== 'school') SCH_TY.stop();
   if (!tour && Mascot.shown) Mascot.hide();
   for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
-  $('#tabbar').hidden = name === 'play' || name === 'lesson' || name === 'duel';
+  $('#tabbar').hidden = name === 'play' || name === 'lesson' || name === 'duel' || name === 'game';
   document.body.classList.toggle('in-school', name === 'school' || name === 'lesson');
-  document.body.classList.toggle('in-lesson', name === 'lesson' || name === 'duel'); // el duelo usa el mismo acomodo que la lección
+  document.body.classList.toggle('in-lesson', name === 'lesson' || name === 'duel' || name === 'game'); // el duelo y las partidas usan el mismo acomodo que la lección
   document.body.classList.toggle('in-duel', name === 'duel');
+  document.body.classList.toggle('in-game', name === 'game');
   document.body.classList.toggle('in-play', name === 'play');
-  if (name === 'lesson' || name === 'duel') $('#app').classList.add('wide');
+  if (name === 'lesson' || name === 'duel' || name === 'game') $('#app').classList.add('wide');
   window.scrollTo({ top: 0 });
 }
 function setTab(name) {
   if (LS) schClose(true);
   if (DU) duelClose();
+  if (PL) plClose();
   currentTab = name;
   $('#app').classList.remove('wide');
   for (const t of $$('.tab')) t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
-  const ti = ['map', 'school', 'analyze', 'progress'].indexOf(name);
+  const ti = TABS.indexOf(name);
   if (ti >= 0) $('.tabbar-inner').style.setProperty('--ti', ti);
   showView(name);
   if (name === 'map') renderMap(true);
   if (name === 'school') renderSchool();
   if (name === 'analyze') renderAnalyze();
   if (name === 'progress') renderProgress();
+  if (name === 'arena') renderArena();
 }
+const TABS = ['map', 'school', 'arena', 'analyze', 'progress'];
 for (const t of $$('.tab')) t.addEventListener('click', () => setTab(t.dataset.tab));
 
 let shownChips = null;
@@ -2002,15 +2084,15 @@ function renderChips() {
   // si cambiaron las estrellas o el rating desde la última vez, el chip da un saltito
   const now = { stars: totalStars(), rating: Math.round(S.rating), id: S.profile && S.profile.id };
   const prev = shownChips && shownChips.id === now.id ? shownChips : null; shownChips = now;
-  const life = h('span', { class: 'chip', title: 'Vidas' }, icon('i-heart', 'heart'), String(S.lives));
-  if (S.lives < MAX_LIVES) life.append(h('span', { class: 'sub' }, fmtMs(nextLifeIn())));
-  const since = Date.now() - hurtAt;
+  const life = lifeChipEl();
+  const since = Date.now() - hurtAt, gain = Date.now() - lifeGainAt;
   if (since < 700) { life.classList.add('hurt'); life.style.animationDelay = -since + 'ms'; life.firstChild.style.animationDelay = -since + 'ms'; }
+  else if (gain < 700) { life.classList.add('gain'); life.style.animationDelay = -gain + 'ms'; }
   c.append(life,
     h('span', { class: 'chip' + (prev && now.stars > prev.stars ? ' bump' : ''), title: 'Estrellas' }, icon('i-star', 'star'), String(now.stars)),
     h('button', { class: 'chip chip-btn rank-chip' + (prev && now.rating !== prev.rating ? (now.rating > prev.rating ? ' bump up' : ' bump down') : ''), type: 'button', title: `Rango: ${rankOf().name} · rating táctico ${Math.round(S.rating)}`, 'aria-label': `Rango ${rankOf().name}, rating táctico ${Math.round(S.rating)}. Ver progreso`, onclick: () => { if (!session) setTab('progress'); } }, miniPiece(rankOf().p), String(Math.round(S.rating))),
     h('button', { class: 'chip chip-btn me-chip', type: 'button', id: 'me-chip', title: (S.profile && S.profile.name) || 'Tu perfil', 'aria-label': 'Tu perfil: sonido, consejos y cerrar sesión', 'aria-haspopup': 'dialog', onclick: e => toggleQuickMenu(e.currentTarget) },
-      avatarEl('me-av'), S.settings.sound === false && S.settings.music === false ? icon('i-sound-off', 'me-mute') : null));
+      avatarEl('me-av'), hasPlus() ? icon('i-crown', 'me-crown') : null, S.settings.sound === false && S.settings.music === false ? icon('i-sound-off', 'me-mute') : null));
 }
 // Menú de tu foto: cuenta, efectos, música, consejos de la mascota y cerrar sesión.
 function toggleQuickMenu(btn) {
@@ -2031,7 +2113,8 @@ function toggleQuickMenu(btn) {
       if (!v) Mascot.hide(); else Mascot.say('¡Aquí sigo! Te daré un consejo de vez en cuando.', { mood: 'wave', emote: 'sparkle', force: true });
     }),
     h('div', { class: 'qacts' },
-      h('button', { class: 'qbtn', type: 'button', onclick: go(() => { if (session) exitSession(); gate('profile', { edit: true }); }) }, 'Editar perfil'),
+      h('button', { class: 'qbtn', type: 'button', onclick: go(() => (session ? exitSession(() => gate('profile', { edit: true })) : gate('profile', { edit: true }))) }, 'Editar perfil'),
+      h('button', { class: 'qbtn', type: 'button', onclick: go(() => openSupport()) }, hasPlus() ? 'Tu Pase de apoyo' : 'Apoya el proyecto'),
       h('button', { class: 'qbtn', type: 'button', onclick: go(() => startTour()) }, 'Ver tutorial'),
       h('button', { class: 'qbtn danger', type: 'button', onclick: go(() => askLogout()) }, 'Cerrar sesión')));
   const close = e => { if (!m.contains(e.target) && !(e.target.closest && e.target.closest('#me-chip'))) m._off(); };
@@ -2043,7 +2126,7 @@ function toggleQuickMenu(btn) {
   setTimeout(() => { document.addEventListener('pointerdown', close, true); document.addEventListener('keydown', key); }, 0);
   const first = $('input', m); if (first) first.focus({ preventScroll: true });
 }
-setInterval(() => { if (S.lives < MAX_LIVES) renderChips(); }, 1000);
+setInterval(() => { if (S.lives < MAX_LIVES && !hasPlus()) renderChips(); }, 1000);
 
 let toastTimer = null;
 function toast(msg) {
@@ -2060,6 +2143,7 @@ function renderMap(scroll) {
   const root = $('#view-map'); root.textContent = '';
   const ws = worldState(), gated = schoolGated();
   if (gated) root.append(schoolCta());
+  root.append(planCard());
 
   // reto diario
   {
@@ -2089,24 +2173,26 @@ function renderMap(scroll) {
   const train = h('div', { class: 'train' });
   root.append(h('p', { class: 'section-title' }, 'Tu entrenamiento'), train);
   if (pendMine.length || S.review.length) {
+    const dm = srsDueCount('m'), dp = srsDueCount('p');
     train.append(
-      h('div', { class: 'card' },
-        h('div', { class: 'big', style: { color: 'var(--mine)' } }, String(pendMine.length)),
-        h('div', { class: 'lbl' }, 'errores de tus partidas por corregir'),
-        h('button', { class: 'btn small', disabled: !pendMine.length, onclick: () => { AZ.view = 'mine'; setTab('analyze'); } }, 'Practicar')),
-      h('div', { class: 'card' },
-        h('div', { class: 'big' }, String(S.review.length)),
-        h('div', { class: 'lbl' }, 'puzzles fallados para repasar'),
-        h('button', { class: 'btn small', disabled: !S.review.length, onclick: () => startReview() }, 'Repasar')));
+      h('div', { class: 'card' + (dm ? ' due' : '') },
+        h('div', { class: 'big', style: { color: 'var(--mine)' } }, String(dm || pendMine.length)),
+        h('div', { class: 'lbl' }, dm ? `errores de tus partidas para hoy (de ${pendMine.length})` : 'errores de tus partidas por corregir'),
+        h('button', { class: 'btn small' + (dm ? ' brass' : ''), disabled: !pendMine.length, onclick: () => { AZ.view = 'mine'; setTab('analyze'); } }, 'Practicar')),
+      h('div', { class: 'card' + (dp ? ' due' : '') },
+        h('div', { class: 'big' }, String(dp || S.review.length)),
+        h('div', { class: 'lbl' }, dp ? `puzzles para repasar hoy (de ${S.review.length})` : S.review.length ? `puzzles fallados · el próximo vuelve ${repWhen(Math.min(...S.review.map(id => srsGet('p:' + id)[1])))}` : 'puzzles fallados para repasar'),
+        h('button', { class: 'btn small' + (dp ? ' brass' : ''), disabled: !S.review.length, onclick: () => startReview() }, 'Repasar')));
   } else {
     train.append(h('div', { class: 'card train-empty' },
       h('strong', null, 'Convierte tus errores en puzzles'),
       h('div', { class: 'lbl' }, 'Analiza una de tus partidas y cada error grave aparecerá aquí para practicarlo. Repasar no gasta vidas.'),
       h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setTab('analyze') }, 'Analizar una partida'))));
   }
-  if (S.lives === 0) {
-    root.append(h('div', { class: 'notice bad', style: { marginBottom: '20px' } },
-      h('strong', null, 'Sin vidas por ahora. '), `Recuperas una en ${fmtMs(nextLifeIn())}. Jugar en racha de errores baja tu nivel; mientras tanto, repasa tus errores (no gasta vidas).`));
+  if (S.lives === 0 && !hasPlus()) {
+    root.append(h('div', { class: 'notice bad nl-notice', style: { marginBottom: '20px' } },
+      h('div', null, h('strong', null, 'Sin vidas por ahora. '), `Recuperas una cada 30 minutos (la siguiente en ${fmtMs(nextLifeIn())}). Mientras tanto, repasa tus errores, juega contra Karen o haz el reto diario: no gastan vidas.`),
+      h('button', { class: 'btn small brass', onclick: () => noLivesModal() }, 'Opciones')));
   }
 
   let currentNode = null;
@@ -2179,7 +2265,7 @@ function renderMap(scroll) {
   if (ready && S.duel.seen) root.append(duelSecretSection());
   else if (allDone) root.append(h('div', { class: 'notice good' }, h('strong', null, '¡Completaste todos los mundos! '),
     ready ? 'Lo lograste todo.' : 'Sigue con tus errores personales y repasa los niveles para conseguir 3 estrellas. Y si también terminas todas las lecciones de la Escuela… algo va a pasar.'));
-  root.append(h('p', { class: 'credits' }, 'Los números junto a cada nivel son la dificultad estimada (escala de rating). Las vidas se recuperan solas: una cada 20 minutos.'));
+  root.append(h('p', { class: 'credits' }, 'Los números junto a cada nivel son la dificultad estimada (escala de rating). Pierdes una vida por cada puzzle fallado y si sales a la mitad de un nivel. Se recuperan solas: una cada 30 minutos.'));
   revealOnScroll(root);
   duelMaybeIntro();
   if (tokenHopPending && currentNode) {
@@ -2231,25 +2317,24 @@ function placeToken(trail, key, pts, cur) {
 }
 
 function startLevel(key, i) {
-  syncLives();
-  if (S.lives <= 0) { toast(`Sin vidas. La próxima llega en ${fmtMs(nextLifeIn())}.`); renderMap(); return; }
+  if (!canPlayLevels()) { noLivesModal(); return; }
   const meta = WORLD_META[key];
   startSession({ kind: 'level', worldKey: key, levelIdx: i, kicker: `Nivel ${i + 1} de ${levelsOf(key).length}`, title: meta.name, puzzles: pickPuzzles(levelsOf(key)[i]), hideTheme: key === 'mix' });
 }
 function startSkip(key) {
-  syncLives();
-  if (S.lives <= 0) { toast(`Sin vidas. La próxima llega en ${fmtMs(nextLifeIn())}.`); return; }
+  if (!canPlayLevels()) { noLivesModal(); return; }
   const lv = levelsOf(key); const hard = pickPuzzles(lv.slice(-3).flat());
   startSession({ kind: 'skip', worldKey: key, kicker: 'Examen para saltar', title: WORLD_META[key].name, puzzles: hard, hideTheme: key === 'mix' });
 }
 function startReview() {
-  const list = shuffle(S.review.map(id => PUZ[id]).filter(Boolean)).slice(0, 5);
+  // repaso espaciado: primero lo que toca hoy (lo más atrasado primero)
+  const list = srsOrder(S.review.filter(id => PUZ[id]), id => 'p:' + id).slice(0, 5).map(id => PUZ[id]);
   if (!list.length) return;
   startSession({ kind: 'review', kicker: 'Repaso', title: 'Puzzles fallados', puzzles: list, hideTheme: true });
 }
 // key: un tipo de error (piezas sin defensa, mates…) para practicar solo esos
 function startMine(only, key) {
-  const pool = only || shuffle(S.mine.filter(m => !m.mastered)).slice(0, 5);
+  const pool = only || srsOrder(shuffle(S.mine.filter(m => !m.mastered)), m => 'm:' + m.id).slice(0, 5);
   if (!pool.length) return;
   startSession({ kind: 'mine', kicker: 'Tus partidas', title: key ? DG_NAME[key] : 'Corrige tus errores', mineKey: key || null, puzzles: pool.map(m => Object.assign({ personal: true }, m)), hideTheme: true });
 }
@@ -2285,6 +2370,8 @@ function infPick(inf) {
 }
 function startInfinite() {
   if (schoolGated()) { toast('El modo infinito se abre al terminar lo básico en la Escuela.'); return; }
+  if (!canPlayLevels()) { noLivesModal(); return; }
+  if (spendLife(true)) toast(`Usaste una vida para el modo infinito. Te ${S.lives === 1 ? 'queda' : 'quedan'} ${S.lives}.`);
   const inf = { hearts: INF_HEARTS, solved: 0, level: 1, base: infStartRating(), used: new Set(), lastWorld: null, run: 0, bestRun: 0, lvlRes: [],
     bestBefore: S.inf.best, bestLvBefore: S.inf.bestLv };
   S.inf.runs++; save();
@@ -2380,7 +2467,7 @@ function startSession(opts) {
   showView('play');
   const root = $('#view-play'); root.textContent = '';
   const head = h('div', { class: 'play-head' },
-    h('button', { class: 'icon-btn', 'aria-label': 'Salir al mapa', onclick: () => exitSession() }, icon('i-close')),
+    h('button', { class: 'icon-btn', 'aria-label': 'Salir', onclick: () => exitSession() }, icon('i-close')),
     h('div', { class: 't' }, h('div', { class: 'k' }, session.kicker), h('h2', { id: 'play-title' }, session.title)),
     session.kind === 'level' || session.kind === 'skip' ? h('span', { class: 'chip' }, icon('i-heart', 'heart'), String(S.lives))
       : session.kind === 'infinite' ? infHearts() : null);
@@ -2393,11 +2480,28 @@ function startSession(opts) {
   board.onMove = (f, t, pr, dragged) => onUserMove(f, t, pr, dragged);
   loadPuzzle();
 }
-function exitSession() {
+// Salir a la mitad de un nivel o examen cuesta una vida (si ya empezaste a jugar). after: lo que sigue al salir.
+function exitSession(after) {
+  if (session && (session.kind === 'level' || session.kind === 'skip') && S.run && !hasPlus() && !(st && st.over && session.i >= session.puzzles.length - 1)) {
+    const s0 = session;
+    schModal('¿Salir del nivel?', `Si sales a la mitad pierdes una vida. Te ${S.lives === 1 ? 'queda' : 'quedan'} ${S.lives}.`,
+      [['Seguir jugando', null, 'primary'], ['Salir y perder una vida', () => { if (session !== s0) return; S.run = null; spendLife(); leaveSession(after); }]]);
+    return;
+  }
+  S.run = null;
+  leaveSession(after);
+}
+// marca que ya empezaste a jugar el nivel (desde aquí, salir o cerrar la pestaña cuesta una vida)
+function sessRun() {
+  if (!session || (session.kind !== 'level' && session.kind !== 'skip') || S.run) return;
+  S.run = { dev: devId(), k: session.kind, at: Date.now() }; save();
+}
+function leaveSession(after) {
   Mascot.clearNote(true);
   if (session && session.kind === 'infinite' && session.inf.solved) { S.inf.total += session.inf.solved; save(); }
   session = null; if (board) { board.setInteractive(false); board.setPick(null); }
   setTab(currentTab === 'play' ? 'map' : currentTab);
+  if (typeof after === 'function') after();
 }
 function renderPips() {
   const el = $('#pips'); if (!el) return; el.textContent = '';
@@ -2468,7 +2572,7 @@ function themeTag() {
 }
 function hintBtn() {
   return h('button', { class: 'btn', onclick: () => {
-    if (st.over) return; st.hint = true;
+    if (st.over) return; st.hint = true; sessRun();
     const spot = st.p.type === 'threat' && st.phase === 'spot';
     const target = st.p.personal ? st.p.best : st.p.type === 'threat' ? (spot ? st.p.threat : st.p.ok[0]) : st.p.moves[st.step];
     board.clearMarks(['hint']); board.mark(target.slice(0, 2), 'hint'); Sound.play('hint');
@@ -2506,6 +2610,7 @@ function threatWhat() {
 }
 function onPick(sq) {
   if (!session || st.phase !== 'spot' || st.over) return;
+  sessRun();
   const t = st.p.threat, okSq = [t.slice(0, 2), t.slice(2, 4)];
   if (st.threatMate || st.threatCheck) okSq.push(st.kingSq);
   if (okSq.includes(sq)) return spotted(true);
@@ -2549,6 +2654,7 @@ async function onThreatMove(from, to, promo, dragged) {
 
 async function onUserMove(from, to, promo, dragged) {
   if (!session || st.over || st.busy) return;
+  sessRun();
   if (st.p.type === 'threat') return onThreatMove(from, to, promo, dragged);
   const p = st.p; const before = game.fen();
   const mv = game.move({ from, to, promotion: promo || 'q' });
@@ -2660,7 +2766,7 @@ function puzzleSolved(extra) {
   if (clean && !p.personal && !reduceMotion) setTimeout(() => { if (session && st.p === p && st.over) nextPuzzle(); }, p.type === 'threat' ? 2400 : 1500);
 }
 function nextBtn() {
-  const last = session.kind === 'infinite' ? session.inf.hearts <= 0 : session.i >= session.puzzles.length - 1;
+  const last = session.kind === 'infinite' ? session.inf.hearts <= 0 : session.outOfLives || session.i >= session.puzzles.length - 1;
   return h('button', { class: 'btn primary', onclick: () => nextPuzzle() }, last ? 'Ver resultado' : 'Siguiente');
 }
 function nextPuzzle() {
@@ -2673,7 +2779,7 @@ function nextPuzzle() {
     if (inf.levelUp) { inf.levelUp = false; return infLevelUp(); }
     return loadPuzzle();
   }
-  if (session.i >= session.puzzles.length - 1) return finishSession();
+  if (session.outOfLives || session.i >= session.puzzles.length - 1) return finishSession();
   session.i++; loadPuzzle();
 }
 function record(sc) {
@@ -2684,17 +2790,26 @@ function record(sc) {
     // Puzzles repetidos o de repaso no mueven el rating (no se puede subir memorizando).
     const K = S.ratingN < 20 ? 24 : 12;
     const exp = 1 / (1 + Math.pow(10, (p.rating - S.rating) / 400));
-    const wgt = session.kind === 'review' || st.seenBefore ? 0 : 1;
+    const wgt = session.kind === 'review' || session.kind === 'reto' || st.seenBefore ? 0 : 1; // el reto entre amigos tampoco mueve el rating
     if (wgt) { S.rating = clamp(S.rating + K * ((sc === 1 ? 1 : 0) - exp), 100, 3000); S.ratingN++; }
     for (const t of p.themes) { const ts = S.themeStats[t] || [0, 0]; ts[0] += sc; ts[1] += 1; S.themeStats[t] = ts; }
-    if (sc < 1 && !S.review.includes(p.id)) S.review.push(p.id);
-    if (sc === 1 && session.kind === 'review') S.review = S.review.filter(id => id !== p.id);
-    if (S.review.length > 60) S.review = S.review.slice(-60);
+    // repaso espaciado: lo fallado (o con ayuda) entra al repaso; al acertarlo en su día sube de caja y al final sale
+    if (session.kind === 'review') { if (srsHit('p:' + p.id, sc === 1)) { S.review = S.review.filter(id => id !== p.id); session.graduated = (session.graduated || 0) + 1; } }
+    else if (sc < 1) { if (!S.review.includes(p.id)) S.review.push(p.id); S.srs['p:' + p.id] = [0, Date.now()]; }
+    if (S.review.length > 60) { for (const id of S.review.slice(0, S.review.length - 60)) delete S.srs['p:' + id]; S.review = S.review.slice(-60); }
   } else {
     const m = S.mine.find(x => x.id === p.id);
-    if (m) { m.seen = (m.seen || 0) + 1; if (sc === 1) { m.wins = (m.wins || 0) + 1; if (m.wins >= 2) m.mastered = true; } else m.wins = 0; }
+    if (m) {
+      m.seen = (m.seen || 0) + 1; m.wins = sc === 1 ? (m.wins || 0) + 1 : 0;
+      if (srsHit('m:' + m.id, sc === 1)) { m.mastered = true; cntAdd('fixed'); session.graduated = (session.graduated || 0) + 1; }
+    }
   }
-  if (sc > 0) { S.solved++; touchStreak(); }
+  if (sc > 0) { S.solved++; touchStreak(); weekAdd(1); }
+  // en un nivel o examen, cada puzzle fallado cuesta una vida; sin vidas, el nivel termina aquí
+  if (sc === 0 && (session.kind === 'level' || session.kind === 'skip')) {
+    session.lost = (session.lost || 0) + 1;
+    if (spendLife() && S.lives <= 0 && session.i < session.puzzles.length - 1) session.outOfLives = true;
+  }
   if (session.kind === 'infinite') infRecord(sc);
   // tres seguidos sin ayuda: Karen festeja (una vez por sesión)
   session.run = sc === 1 ? (session.run || 0) + 1 : 0;
@@ -2711,30 +2826,42 @@ function record(sc) {
 function starsFor(pts) { return pts >= 5 ? 3 : pts >= 4.5 ? 2 : pts >= 4 ? 1 : 0; }
 function finishSession() {
   if (session.kind === 'infinite') return finishInfinite();
+  S.run = null;
   const pts = session.results.reduce((a, b) => a + (b || 0), 0);
   const n = session.puzzles.length;
   let stars = 0, passed = true, headline = '', note = '';
-  if (session.kind === 'level' || session.kind === 'skip') {
+  // perder un nivel sin fallar ningún puzzle (solo con ayudas) también cuesta una vida
+  const lostNote = () => (hasPlus() ? '' : session.lost ? ` Perdiste ${session.lost} ${session.lost === 1 ? 'vida' : 'vidas'}.` : (spendLife(true), ' Perdiste una vida.'));
+  if (session.outOfLives) {
+    passed = false; stars = 0;
+    headline = 'Te quedaste sin vidas';
+    note = `El nivel terminó aquí. Recuperas una vida cada 30 minutos (la siguiente en ${fmtMs(nextLifeIn())}). Mientras tanto, repasa los puzzles que fallaste: no gasta vidas.`;
+  } else if (session.kind === 'level' || session.kind === 'skip') {
     stars = starsFor(pts);
     if (session.kind === 'skip') {
       passed = pts >= 4.5;
       if (passed) { levelsOf(session.worldKey).forEach((_, i) => { const k = session.worldKey + '-' + i; S.levels[k] = Math.max(S.levels[k] || 0, 1); }); headline = '¡Mundo superado!'; note = 'Desbloqueaste el siguiente mundo. Puedes volver por las 3 estrellas cuando quieras.'; }
-      else { loseLife(); headline = 'Todavía no'; note = 'Para saltar el mundo necesitas 4.5 puntos. Juega sus niveles: ahí se aprende el patrón.'; stars = 0; }
+      else { headline = 'Todavía no'; note = 'Para saltar el mundo necesitas 4.5 puntos. Juega sus niveles: ahí se aprende el patrón.' + lostNote(); stars = 0; }
     } else {
       passed = stars > 0;
       const k = session.worldKey + '-' + session.levelIdx;
-      if (passed) { S.levels[k] = Math.max(S.levels[k] || 0, stars); headline = stars === 3 ? '¡Perfecto!' : '¡Nivel superado!'; note = stars === 3 ? 'Cinco de cinco sin ayuda.' : 'Para 3 estrellas necesitas 5 de 5 sin pistas ni errores. Si repites, te tocan puzzles nuevos.'; }
-      else { loseLife(); headline = 'Casi'; note = 'Para pasar necesitas 4 puntos (cada puzzle sin ayuda vale 1, con ayuda 0.5). Perdiste una vida. Al repetir te tocan puzzles nuevos.'; }
+      if (passed) { S.levels[k] = Math.max(S.levels[k] || 0, stars); headline = stars === 3 ? '¡Perfecto!' : '¡Nivel superado!'; note = (stars === 3 ? 'Cinco de cinco sin ayuda.' : 'Para 3 estrellas necesitas 5 de 5 sin pistas ni errores. Si repites, te tocan puzzles nuevos.') + (session.lost && !hasPlus() ? ` Perdiste ${session.lost} ${session.lost === 1 ? 'vida' : 'vidas'}.` : ''); }
+      else { headline = 'Casi'; note = 'Para pasar necesitas 4 puntos (cada puzzle sin ayuda vale 1, con ayuda 0.5). Al repetir te tocan puzzles nuevos.' + lostNote(); }
     }
   } else if (session.kind === 'daily') {
     const rec = S.daily[session.date]; rec.done = true;
     headline = pts >= 5 ? '¡Reto perfecto!' : `Reto #${rec.n} completado`;
     note = 'Comparte tu resultado y vuelve mañana por un reto nuevo.';
-    stars = starsFor(pts);
+    stars = starsFor(pts); planMark('daily');
+  } else if (session.kind === 'reto') {
+    stars = starsFor(pts); // el título y la nota los pone el reto (abajo)
   } else {
-    headline = session.kind === 'mine' ? 'Práctica terminada' : 'Repaso terminado';
-    note = session.kind === 'mine' ? 'Cada error que resuelves dos veces seguidas sale de tu lista.' : 'Los puzzles que resolviste a la primera salen del repaso.';
+    const gr = session.graduated || 0;
+    headline = session.kind === 'mine' ? 'Práctica terminada' : session.kind === 'focus' ? 'Práctica terminada' : 'Repaso terminado';
+    note = session.kind === 'focus' ? 'Parte de tu plan de hoy: no gasta vidas.'
+      : (gr ? `¡${gr} ${gr === 1 ? 'salió' : 'salieron'} de tu lista para siempre! ` : '') + 'Lo que resuelves sin ayuda vuelve en 1, 3 y 7 días; al acertarlo la última vez, sale de la lista. Lo que fallas vuelve pronto.';
     stars = starsFor(pts);
+    planMark(session.kind === 'mine' ? 'mine' : session.kind === 'focus' ? 'weak' : 'review');
   }
   S.ratingHist.push([Date.now(), Math.round(S.rating)]); if (S.ratingHist.length > 200) S.ratingHist = S.ratingHist.slice(-200);
   save();
@@ -2749,7 +2876,11 @@ function finishSession() {
   const btns = h('div', { class: 'stack' });
   const shareHost = h('div', { class: 'share-host' });
   const s0 = session;
-  if (s0.kind === 'level') {
+  let verdict = null;
+  if (s0.kind === 'reto') { const r = retoResult(s0, pts, Date.now() - s0.t0, btns, shareHost); headline = r.headline; note = r.note; verdict = r.verdict; }
+  const noLives = (s0.kind === 'level' || s0.kind === 'skip') && !hasPlus() && S.lives <= 0;
+  if (noLives) btns.append(h('button', { class: 'btn brass', onclick: () => noLivesModal() }, icon('i-heart'), 'Sin vidas: ver opciones'));
+  if (s0.kind === 'level' && !noLives) {
     const lvCount = levelsOf(s0.worldKey).length;
     const ws = worldState();
     if (passed) {
@@ -2759,6 +2890,8 @@ function finishSession() {
       if (nk && nextW && nextW.unlocked) btns.append(h('button', { class: 'btn primary', onclick: () => startLevel(nk, ni) }, nk === s0.worldKey ? `Siguiente nivel` : `Empezar ${WORLD_META[nk].name}`));
     }
     btns.append(h('button', { class: 'btn', onclick: () => startLevel(s0.worldKey, s0.levelIdx) }, 'Repetir nivel'));
+  } else if (s0.kind === 'level') {
+    if (S.review.length) btns.append(h('button', { class: 'btn primary', onclick: () => startReview() }, 'Repasar lo que fallaste'));
   } else if (s0.kind === 'daily') {
     btns.append(h('button', { class: 'btn primary', onclick: () => shareResult(s0.date, shareHost) }, 'Compartir resultado'), shareHost);
   } else if (s0.kind === 'mine' && S.mine.some(m => !m.mastered)) {
@@ -2775,7 +2908,8 @@ function finishSession() {
       h('div', { class: 'card' }, h('div', { class: 'v', id: 'rating-delta', style: { color: delta > 0 ? 'var(--good)' : delta < 0 ? 'var(--bad)' : 'var(--ink)' } }, delta ? (delta > 0 ? '+' : '') + delta : '0'), h('div', { class: 'l' }, 'Rating táctico')),
       s0.kind === 'daily'
         ? h('div', { class: 'card' }, h('div', { class: 'v' }, fmtClock(S.daily[s0.date].ms || 0)), h('div', { class: 'l' }, 'Tiempo'))
-        : h('div', { class: 'card' }, h('div', { class: 'v' }, String(S.lives)), h('div', { class: 'l' }, 'Vidas'))),
+        : s0.kind === 'reto' ? h('div', { class: 'card' }, h('div', { class: 'v' }, fmtClock(Date.now() - s0.t0)), h('div', { class: 'l' }, 'Tiempo'))
+          : h('div', { class: 'card' + (noLives ? ' empty-lives' : '') }, h('div', { class: 'v' }, hasPlus() ? '∞' : String(S.lives)), h('div', { class: 'l' }, 'Vidas'))),
     s0.kind === 'daily' ? h('div', { class: 'daily-sq big', 'aria-label': 'Resultado: ' + s0.results.map(r => r === 1 ? 'bien' : r === .5 ? 'con ayuda' : 'fallado').join(', ') }, s0.results.map(r => h('span', { class: resClass(r) }))) : null,
     h('div', { class: 'rank-line' }, miniPiece(rp.R.p),
       h('div', { class: 'track' }, h('div', { class: 'fill', id: 'rank-fill', style: { width: (rankUp ? 0 : rp0.pct) + '%' } })),
@@ -2786,8 +2920,10 @@ function finishSession() {
   else setTimeout(() => {
     if (session || Music.view !== 'play' || !$('#view-play .result')) return; // ya salió de la pantalla de resultado
     if (s0.kind === 'daily') Mascot.react('daily-done', { perfect: pts >= 5 });
-    else if (s0.kind === 'level' || s0.kind === 'skip') Mascot.react(!passed ? (S.lives === 0 ? 'no-lives' : 'level-fail') : stars === 3 ? 'level-perfect' : 'level-pass');
+    else if (s0.kind === 'level' || s0.kind === 'skip') Mascot.react(!passed ? (S.lives === 0 && !hasPlus() ? 'no-lives' : 'level-fail') : stars === 3 ? 'level-perfect' : 'level-pass');
   }, 1700);
+  if (verdict === 'win') { setTimeout(() => celebrate(['--brass', '--violet', '--good', '#ffffff'], 110), 350); Sound.play('gameWin', 0.2); }
+  else if (verdict === 'loss') Sound.play('gameLose', 0.2);
   if (delta) countUp($('#rating-delta'), delta, v => (delta > 0 ? '+' : '−') + Math.abs(v));
   if (stars > 0 && passed) {
     for (let i = 0; i < stars; i++) Sound.play('star', 0.08 + i * 0.15, i);
@@ -3211,6 +3347,8 @@ function finalizeAnalysis(A) {
   classifyAnalysis(A);
   if (A.id === 'sample') return;
   const added = pushMine(A);
+  if ((A.counts[A.userColor] || {}).brilliant) cntAdd('brill');
+  cntAdd('az');
   // se guarda sin posiciones (se reconstruyen del PGN) y solo con las líneas del motor que Karen usa para explicar
   const slim = Object.assign({}, A); delete slim.fens; delete slim.ucis; delete slim.sans; delete slim.error;
   if (Array.isArray(A.pvs)) { const need = pvNeeded(A); slim.pvs = A.pvs.map((p, i) => (need.has(i) ? p || '' : '')); }
@@ -3353,6 +3491,7 @@ function renderAnalysis(root) {
   AZ.strips = { [oc]: azStrip(A.opp || 'Rival', A.oppRating, oc), [A.userColor]: azStrip((S.profile && S.profile.name) || 'Tú', null, A.userColor, true) };
   left.append(AZ.strips[oc], host, AZ.strips[A.userColor]);
   azBoard = new Board(bh); azBoard.flip(A.userColor);
+  azBoard.onMove = (f, t, pr, dr) => azVarMove(f, t, pr, dr); AZ.var = null; azBoard.noKeys = true; // las flechas del teclado recorren la partida
   azStop();
   AZ.playBtn = h('button', { class: 'btn play', 'aria-label': 'Reproducir la partida', title: 'Reproducir (espacio)', onclick: () => azTogglePlay() }, icon('i-play'));
   left.append(h('div', { class: 'navrow' },
@@ -3360,7 +3499,9 @@ function renderAnalysis(root) {
     h('button', { class: 'btn', 'aria-label': 'Jugada anterior', title: 'Anterior (←)', onclick: () => goto(AZ.idx - 1) }, icon('i-prev')),
     AZ.playBtn,
     h('button', { class: 'btn', 'aria-label': 'Jugada siguiente', title: 'Siguiente (→)', onclick: () => goto(AZ.idx + 1) }, icon('i-next')),
-    h('button', { class: 'btn', 'aria-label': 'Final', title: 'Final', onclick: () => goto(A.ucis.length) }, icon('i-last'))));
+    h('button', { class: 'btn', 'aria-label': 'Final', title: 'Final', onclick: () => goto(A.ucis.length) }, icon('i-last'))),
+    AZ.varEl = h('div', { class: 'az-var', hidden: true, 'aria-live': 'polite' }),
+    h('p', { class: 'az-var-tip muted' }, 'Mueve las piezas en el tablero para probar otras jugadas: Stockfish te dice cómo queda.'));
 
   // derecha: resumen
   if (A.opening) right.append(h('div', { class: 'opening' }, h('span', { class: 'section-title' }, 'Apertura'), h('div', null, A.opening)));
@@ -3424,6 +3565,8 @@ function renderAnalysis(root) {
 function goto(i, showBefore, auto) {
   const A = AZ.analysis; if (!A || !azBoard) return;
   if (!auto) azStop();
+  if (AZ.var) azVarClear();
+  azBoard.setInteractive(true); // desde cualquier posición puedes probar otra jugada
   if (AZ.line) AZ.line = null; // detiene una línea que se estaba mostrando
   if (showBefore) {
     // posición antes de la jugada i, con la jugada hecha (roja) y la mejor (verde)
@@ -3552,6 +3695,10 @@ function markCurrent(posIdx, momentIdx) {
 document.addEventListener('keydown', e => {
   if (currentTab !== 'analyze' || AZ.view !== 'analysis' || !AZ.analysis || !AZ.analysis.done || session) return;
   if (e.target.closest && e.target.closest('input, textarea')) return;
+  if (AZ.var) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); azVarStep(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); azVarStep(1); } else if (e.key === 'Escape') { e.preventDefault(); azVarExit(); }
+    return;
+  }
   if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); azTogglePlay(); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); goto(AZ.idx + 1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); goto(AZ.idx - 1); }
@@ -3683,6 +3830,7 @@ function renderProgress() {
     }
   }
 
+  progressExtras(root);
   // reinicio
   const resetBox = h('div', { class: 'confirm', style: { marginTop: '26px' } });
   const askReset = () => {
@@ -3766,7 +3914,8 @@ function refreshAll() {
   renderChips();
   if (session) return;
   if (LS) return;
-  if (currentTab === 'map') renderMap(false); else if (currentTab === 'progress') renderProgress(); else if (currentTab === 'school') renderSchool(); else if (AZ.view === 'home') renderAnalyze();
+  if (PL || DU) return;
+  if (currentTab === 'map') renderMap(false); else if (currentTab === 'progress') renderProgress(); else if (currentTab === 'school') renderSchool(); else if (currentTab === 'arena') renderArena(); else if (AZ.view === 'home') renderAnalyze();
 }
 function fbRef(uid) {
   const doc = Auth.fb.firestore().collection('users').doc(uid);
@@ -3795,6 +3944,7 @@ async function onFbUser(user) {
     // si no, manda la nube.
     const remote = normalizeState(safeParse(d.state)); remote.savedAt = d.savedAt || remote.savedAt || 0;
     S = S.owner === user.uid ? mergeStates(S, remote) : remote;
+    if (!session) S.run = null;
   } else if (S.owner && S.owner !== user.uid) {
     S = defaultState(); // progreso de otra cuenta en este navegador: no se mezcla
   } // cuenta nueva: se queda con el progreso de invitado de este navegador
@@ -3802,6 +3952,7 @@ async function onFbUser(user) {
   S.account = { provider: 'firebase', email: user.email || '', name: user.displayName || '', photo: user.photoURL || '' };
   cloud = { ref, busy: false, pending: false, kind: 'firebase' };
   save();
+  loadPlus(user.uid);
   if (!S.profile) return gate('profile');
   if (document.body.classList.contains('gated')) closeGate();
   refreshAll();
@@ -3896,6 +4047,7 @@ function askLogout() {
 async function logout() {
   try { if (Auth.fb) await Auth.fb.auth().signOut(); } catch (e) { /* sin conexión: se cierra igual en este navegador */ }
   cloud = null; Auth.user = null; S = defaultState(); localSave(); mapScrolled = false;
+  PLUS = null; try { localStorage.removeItem(PLUS_KEY); } catch (e) { /* sin almacenamiento */ }
   gate('welcome', { info: 'Cerraste sesión. Tu progreso quedó guardado en tu cuenta.' });
 }
 
@@ -3912,7 +4064,9 @@ function gate(step, opts = {}) {
 }
 function closeGate() { document.body.classList.remove('gated'); $('#gate').textContent = ''; Object.assign(gateState, { upgrade: false, edit: false, _photo: undefined, _name: undefined, _user: undefined }); }
 function gateNotices() {
-  return [gateState.err ? h('div', { class: 'notice bad', role: 'alert' }, gateState.err) : null, gateState.info ? h('div', { class: 'notice good', role: 'status' }, gateState.info) : null].filter(Boolean);
+  const inApp = IN_APP && Auth.available() ? h('div', { class: 'notice warn-in-app', role: 'note' }, h('strong', null, 'Estás en el navegador de Instagram o Facebook. '),
+    'Ahí Google no deja iniciar sesión: entra con tu correo, o abre la app en Chrome o Safari (menú ⋯ → Abrir en el navegador).') : null;
+  return [inApp, gateState.err ? h('div', { class: 'notice bad', role: 'alert' }, gateState.err) : null, gateState.info ? h('div', { class: 'notice good', role: 'status' }, gateState.info) : null].filter(Boolean);
 }
 function renderGate() {
   const g = $('#gate'); g.textContent = ''; window.scrollTo(0, 0);
@@ -4049,14 +4203,16 @@ function tourSteps() {
   const name = (S.profile && S.profile.name) || '', N = MASCOT.name, gated = schoolGated();
   return [
     { sel: null, title: name ? `¡Hola, ${name}!` : '¡Hola!', text: `Soy ${N} y voy a acompañarte de peón a rey. Te enseño cómo funciona todo en menos de un minuto.`, mood: 'wave', emote: 'sparkle' },
+    { sel: '.plan', title: 'Tu plan de hoy', text: 'Cada día te preparo tres o cuatro tareas cortas según lo que más te ayuda. Complétalas para mantener tu racha y cumplir tu meta de la semana.', mood: 'point', emote: 'sparkle' },
     { sel: '.daily', title: 'Reto diario', text: 'Cinco puzzles al día, los mismos para todos. No gasta vidas y al terminar puedes compartir tu resultado.', mood: 'point', emote: 'sparkle' },
     gated ? null : { sel: '.inf-card', title: 'Modo infinito', text: 'Puzzles sin fin de todos los mundos, cada vez más difíciles. Tienes tres corazones y no gasta tus vidas. ¿Hasta qué nivel llegas?', mood: 'happy', emote: 'sparkle' },
     { sel: '.world-banner', title: 'Mundos', text: 'Cada mundo entrena un tipo de táctica. Toca "Ver lección" para aprender el patrón antes de jugar.', mood: 'think', prop: 'glasses', emote: 'idea' },
     gated
       ? { sel: '.school-cta', title: 'Primero, lo básico', text: 'Los mundos de táctica se abren cuando sepas mover las piezas. Para eso está mi escuela: empezamos desde cero, sin prisa.', mood: 'point', emote: 'exclaim' }
-      : { sel: '.node.current', title: 'Niveles', text: 'Cada intento son 5 puzzles. Pasas con 4 puntos y ganas 3 estrellas con 5 de 5 sin pistas. Si repites, te tocan puzzles nuevos. Si no pasas pierdes una vida; se recuperan cada 20 minutos.', mood: 'point', emote: 'exclaim' },
+      : { sel: '.node.current', title: 'Niveles', text: 'Cada intento son 5 puzzles. Pasas con 4 puntos y ganas 3 estrellas con 5 de 5 sin pistas. Si repites, te tocan puzzles nuevos. Cada puzzle fallado cuesta una vida, igual que salir a la mitad; se recuperan cada 30 minutos.', mood: 'point', emote: 'exclaim' },
     { sel: '.rank-chip', fixed: true, title: 'Tu rango', text: 'Tu pieza asciende de Peón a Rey juntando rating táctico y mundos completados. Para Rey necesitas 1500 y todos los niveles con 3 estrellas. El rango nunca baja.', mood: 'cheer', prop: 'crown', emote: 'sparkle' },
     { sel: '.tab[data-tab="school"]', fixed: true, title: 'Mi escuela', text: 'Aquí te enseño de todo: desde mover las piezas hasta aperturas, finales y planes, con prácticas contra mí. Cada bloque te da un título.', mood: 'happy', prop: 'glasses', emote: 'idea' },
+    { sel: '.tab[data-tab="arena"]', fixed: true, title: 'Juega contra mí', text: 'Partidas completas contra mí en 8 niveles, con o sin reloj: puedes deshacer y pedirme pistas. También hay repertorio, visión de tablero y retos para tus amigos.', mood: 'cheer', emote: 'heart' },
     { sel: '.tab[data-tab="analyze"]', fixed: true, title: 'Analiza tus partidas', text: 'Trae tus partidas de Chess.com o Lichess. Stockfish revisa cada jugada y tus errores se vuelven puzzles en "Tu entrenamiento".', mood: 'think', prop: ['glasses', 'magnifier'] },
     { sel: '.tab[data-tab="progress"]', fixed: true, title: 'Tu progreso', text: `Aquí ves tu rango, tus temas débiles y tu cuenta. También puedes repetir este tutorial. Tocando tu foto, arriba a la derecha, apagas la música o mis consejos y cierras sesión.`, mood: 'happy', emote: 'heart' },
     gated
@@ -4090,7 +4246,7 @@ function lockScroll(on) {
 function startTour() {
   if (tour) finishTour(false, true);
   if (document.body.classList.contains('gated')) return;
-  if (session) exitSession();
+  if (session) { session = null; S.run = null; Mascot.clearNote(true); if (board) { board.setInteractive(false); board.setPick(null); } }
   setTab('map'); window.scrollTo(0, 0);
   Mascot.hide(true);
   const ov = h('div', { class: 'tour', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tutorial' });
@@ -4266,11 +4422,159 @@ function initAccount() {
   }
 }
 
+
+// ---------------------------------------------------------------- análisis: probar otras jugadas (variantes)
+// Desde cualquier posición del análisis puedes mover las piezas: si sigues la partida, avanza normal; si no, se abre
+// una variante con la evaluación de Stockfish en vivo y la flecha de su mejor jugada.
+let azVarTok = 0;
+function azVarMove(from, to, promo, dragged) {
+  const A = AZ.analysis; if (!A || !azBoard) return;
+  azStop();
+  const V = AZ.var || { base: AZ.idx, before: AZ.before, fens: [azBoard.fen], sans: [], ucis: [], i: 0 };
+  const g = new Chess(V.fens[V.i]); const mv = g.move({ from, to, promotion: promo || 'q' }); if (!mv) return;
+  const uci = from + to + (mv.promotion || '');
+  if (!AZ.var && A.ucis[AZ.idx] === uci && A.fens[AZ.idx] === V.fens[0]) return goto(AZ.idx + 1); // la jugada de la partida
+  V.fens = V.fens.slice(0, V.i + 1); V.sans = V.sans.slice(0, V.i); V.ucis = V.ucis.slice(0, V.i);
+  V.fens.push(g.fen()); V.sans.push(mv.san); V.ucis.push(uci); V.i++;
+  AZ.var = V;
+  azBoard.arrows([]);
+  azBoard.setPosition(g.fen(), { last: [from, to], animate: dragged ? null : [from, to] }); Sound.play(sfxForSan(mv.san));
+  azBoard.setInteractive(true);
+  azVarShow(); azVarEval();
+}
+function azVarStep(d) {
+  const V = AZ.var; if (!V) return;
+  const ni = V.i + d;
+  if (ni <= 0) return azVarExit();
+  if (ni >= V.fens.length) return;
+  const back = d < 0, u = back ? V.ucis[V.i - 1] : V.ucis[ni - 1];
+  V.i = ni;
+  azBoard.setPosition(V.fens[ni], { last: [V.ucis[ni - 1].slice(0, 2), V.ucis[ni - 1].slice(2, 4)], animate: back ? [u.slice(2, 4), u.slice(0, 2)] : [u.slice(0, 2), u.slice(2, 4)] });
+  Sound.play(back ? 'move' : sfxForSan(V.sans[ni - 1]));
+  azBoard.setInteractive(true);
+  azVarShow(); azVarEval();
+}
+function azVarClear() { AZ.var = null; azVarTok++; if (AZ.varEl) { AZ.varEl.hidden = true; AZ.varEl.textContent = ''; } }
+function azVarExit() { const V = AZ.var; if (!V) return; azVarClear(); goto(V.base, V.before); }
+function azVarBest() {
+  const V = AZ.var; if (!V || !V.best) return;
+  azVarMove(V.best.slice(0, 2), V.best.slice(2, 4), V.best[4] || null, false);
+}
+function azVarShow() {
+  const V = AZ.var, el = AZ.varEl; if (!V || !el) return;
+  el.hidden = false; el.textContent = '';
+  const startPly = V.base; // jugada (medio movimiento) desde la que empieza la variante
+  const moves = h('div', { class: 'az-var-moves' });
+  V.sans.forEach((san, k) => {
+    const ply = startPly + k, white = ply % 2 === 0;
+    if (white || k === 0) moves.append(h('span', { class: 'mn' }, `${Math.floor(ply / 2) + 1}${white ? '.' : '…'}`));
+    moves.append(h('button', { 'aria-current': k + 1 === V.i ? 'true' : 'false', onclick: () => { azVarStep(k + 1 - V.i); } }, es(san)));
+  });
+  V.evalEl = h('span', { class: 'az-var-ev mono' }, V.evTxt || '…');
+  el.append(h('div', { class: 'az-var-top' }, h('strong', null, 'Variante'), V.evalEl), moves,
+    h('div', { class: 'az-var-acts' },
+      h('button', { class: 'btn small', 'aria-label': 'Jugada anterior de la variante', onclick: () => azVarStep(-1) }, icon('i-prev')),
+      h('button', { class: 'btn small', 'aria-label': 'Jugada siguiente de la variante', disabled: V.i >= V.fens.length - 1 ? true : null, onclick: () => azVarStep(1) }, icon('i-next')),
+      h('button', { class: 'btn small', id: 'az-var-best', disabled: V.best ? null : true, onclick: () => azVarBest() }, 'Jugar la mejor'),
+      h('button', { class: 'btn small primary', onclick: () => azVarExit() }, 'Volver a la partida')));
+}
+async function azVarEval() {
+  const V = AZ.var; if (!V) return;
+  const tok = ++azVarTok, fen = V.fens[V.i], g = new Chess(fen);
+  V.best = null; V.evTxt = '…';
+  if (V.evalEl) V.evalEl.textContent = 'Stockfish piensa…';
+  if (g.game_over()) {
+    const txt = g.in_checkmate() ? (g.turn() === 'w' ? 'Mate: ganan negras' : 'Mate: ganan blancas') : 'Tablas';
+    V.evTxt = txt; if (V.evalEl) V.evalEl.textContent = txt;
+    azEvalSet(g.in_checkmate() ? (g.turn() === 'w' ? -10000 : 10000) : 0, fen);
+    return;
+  }
+  let ev = null;
+  try { await engine.init(); ev = await engine.analyze(fen, 16); } catch (e) { ev = null; }
+  if (tok !== azVarTok || AZ.var !== V || !ev) { if (!ev && V.evalEl) V.evalEl.textContent = 'Sin motor'; return; }
+  V.best = ev.best;
+  const cp = ev.cp, mate = Math.abs(cp) >= 9000 ? Math.max(1, Math.round((10000 - Math.abs(cp)) / 10)) : null;
+  V.evTxt = (mate ? `M${mate}` : (cp > 0 ? '+' : '') + (cp / 100).toFixed(1)) + (ev.best ? ` · mejor: ${es(sanOf(fen, ev.best))}` : '');
+  if (V.evalEl) V.evalEl.textContent = V.evTxt;
+  const b = $('#az-var-best'); if (b) b.disabled = !ev.best;
+  azEvalSet(cp, fen);
+  if (ev.best) azBoard.arrows([{ from: ev.best.slice(0, 2), to: ev.best.slice(2, 4), color: 'var(--c-great)' }]);
+}
+function azEvalSet(cp, fen) {
+  azStrips(fen);
+  const el = AZ.evalEl; if (!el || !el.isConnected) return;
+  const pct = clamp(wp(cp), 3, 97);
+  el.querySelector('.fill').style.height = pct + '%';
+  const mate = Math.abs(cp) >= 9000 ? Math.max(1, Math.round((10000 - Math.abs(cp)) / 10)) : null;
+  el.querySelector('.lbl').textContent = mate ? 'M' + mate : (Math.abs(cp) / 100).toFixed(Math.abs(cp) >= 1000 ? 0 : 1);
+  el.classList.toggle('w-ahead', cp >= 0);
+}
+
+// ---------------------------------------------------------------- progreso: meta semanal, logros, tablero y apoyo
+const BOARD_THEMES = [['violeta', 'Violeta', '#d6e8c8', '#8a6fb4'], ['madera', 'Madera', '#efd9b4', '#b58863'], ['verde', 'Torneo', '#eeeed2', '#769656'], ['azul', 'Hielo', '#dee3e6', '#8ca2ad'], ['coral', 'Coral', '#f3e2d4', '#c97b63']];
+function applyBoardTheme() { const t = S.settings.board; document.documentElement.dataset.board = BOARD_THEMES.some(x => x[0] === t) && t !== 'violeta' ? t : ''; }
+function progressExtras(root) {
+  const W = weekState();
+  const r = 40, c = 2 * Math.PI * r, k = Math.min(1, W.n / W.goal);
+  const ring = svgN('svg', { class: 'wk-ring', viewBox: '0 0 100 100', 'aria-hidden': 'true' },
+    svgEl('circle', { cx: 50, cy: 50, r, class: 'pl-ring-bg' }), svgEl('circle', { cx: 50, cy: 50, r, class: 'pl-ring-fg', 'stroke-dasharray': c, 'stroke-dashoffset': c * (1 - k), style: `--c:${c}` }));
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Meta de la semana' }, WEEK_GOALS.map(g => h('button', { type: 'button', 'aria-pressed': W.goal === g ? 'true' : 'false',
+    onclick: () => { W.goal = g; W.hit = W.n >= g; save(); Sound.play('select'); renderProgress(); } }, String(g))));
+  root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Tu semana'),
+    h('div', { class: 'card wk-card' + (W.hit ? ' hit' : '') }, h('div', { class: 'wk-ring-box' }, ring, h('div', { class: 'wk-n' }, h('b', null, String(W.n)), h('small', null, 'de ' + W.goal))),
+      h('div', null, h('strong', null, W.hit ? '¡Meta cumplida!' : `Te faltan ${Math.max(0, W.goal - W.n)} puzzles`), h('p', { class: 'muted', style: { margin: '2px 0 10px', fontSize: '14px' } }, 'Puzzles resueltos de lunes a domingo. Elige tu meta:'), seg)));
+  root.append(...achSection());
+  // tablero
+  const sw = h('div', { class: 'bt-row', role: 'radiogroup', 'aria-label': 'Colores del tablero' });
+  const cur = S.settings.board || 'violeta';
+  for (const [id, name, lt, dk] of BOARD_THEMES) sw.append(h('button', { type: 'button', role: 'radio', class: 'bt' + (cur === id ? ' on' : ''), 'aria-checked': cur === id ? 'true' : 'false', 'aria-label': name,
+    onclick: () => { S.settings.board = id; save(); applyBoardTheme(); Sound.play('move'); renderProgress(); } },
+    h('span', { class: 'bt-sw', style: { background: `conic-gradient(${dk} 25%, ${lt} 0 50%, ${dk} 0 75%, ${lt} 0) 0 0 / 50% 50%` } }), h('small', null, name)));
+  root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Tu tablero'), h('div', { class: 'card' }, sw,
+    h('p', { class: 'muted', style: { fontSize: '13px', margin: '10px 0 0' } }, 'También puedes jugar con el teclado: Tab hasta el tablero, flechas para moverte y Enter para tomar y soltar.')));
+  // apoyo
+  root.append(h('div', { class: 'card sp-mini' + (hasPlus() ? ' on' : ''), style: { marginTop: '22px' } }, icon('i-crown', 'sp-mini-ic'),
+    h('div', null, h('strong', null, hasPlus() ? 'Tienes el Pase de apoyo' : 'Pase de apoyo'), h('div', { class: 'muted', style: { fontSize: '14px' } }, hasPlus() ? 'Vidas sin límite. ¡Gracias por apoyar!' : 'Vidas sin límite y apoyas a que la app siga gratis.')),
+    h('button', { class: 'btn small brass', onclick: () => openSupport() }, hasPlus() ? 'Ver' : 'Conocer')));
+}
+
+// ---------------------------------------------------------------- funciona sin conexión y avisa cuando hay versión nueva
+function registerSW() {
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const ask = w => { if (!w) return; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) updateBanner(w); }); };
+    if (reg.waiting && navigator.serviceWorker.controller) updateBanner(reg.waiting);
+    reg.addEventListener('updatefound', () => ask(reg.installing));
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(() => { /* sin service worker: la app funciona igual con conexión */ });
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; location.reload(); });
+}
+function updateBanner(w) {
+  if ($('.upd-bar')) return;
+  const bar = h('div', { class: 'upd-bar', role: 'status' }, icon('i-star'), h('span', null, h('strong', null, 'Hay una versión nueva. '), 'Actualiza cuando termines lo que estás haciendo.'),
+    h('button', { class: 'btn small brass', onclick: () => { if (session || LS || DU || (PL && PL.kind === 'game')) { toast('Termina primero lo que estás jugando: se guarda tu avance.'); return; } bar.remove(); w.postMessage('skipWaiting'); } }, 'Actualizar'),
+    h('button', { class: 'icon-btn', 'aria-label': 'Después', onclick: () => bar.remove() }, icon('i-close')));
+  document.body.append(bar); Sound.play('pop');
+}
+// navegador interno de Instagram o Facebook: Google no deja entrar desde ahí
+const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok|musical_ly|Snapchat/i.test(navigator.userAgent || '');
+
 // ---------------------------------------------------------------- inicio
+plusFromCache();
 syncLives();
+// ¿se cerró la app a mitad de un nivel? Cuenta como salir: se pierde una vida (solo en este navegador).
+const quitRun = S.run && S.run.dev === devId() && Date.now() - S.run.at < 12 * 36e5 ? S.run : null;
+if (S.run) { S.run = null; if (quitRun) spendLife(true); else localSave(); }
+booted = true;
+applyBoardTheme();
 renderChips();
 renderMap(true);
 initAccount();
+if (quitRun && S.profile) setTimeout(() => { if (!session && !hasPlus()) Mascot.say(karenLine('quitLevel', { n: S.lives }), { mood: 'worry', emote: 'sweat', gap: 0, force: Mascot.enabled() }) || toast('Saliste a mitad de un nivel: perdiste una vida.'); }, 1400);
+// enlace de un reto entre amigos (#reto=…)
+{ const R = retoParse(location.hash); if (R) { const go = () => (S.profile && !document.body.classList.contains('gated') ? retoInvite(R) : setTimeout(go, 800)); setTimeout(go, 900); } }
+registerSW();
 const prevVisit = S.lastVisit || 0;
 if (S.profile) { S.lastVisit = Date.now(); localSave(); }
 setTimeout(() => {
