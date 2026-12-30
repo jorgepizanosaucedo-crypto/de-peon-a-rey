@@ -472,6 +472,8 @@ def t_sw(b):
     ctx.add_init_script("localStorage.setItem('peonarey.v1', %s)" % json.dumps(json.dumps(base_state())))
     page = ctx.new_page()
     page.goto(BASE)
+    page.evaluate("window.__misma = 1"); page.wait_for_timeout(4000)
+    C(page.evaluate("window.__misma === 1"), "la primera visita no se recarga sola")
     poll(page, "navigator.serviceWorker && navigator.serviceWorker.controller !== undefined", 10)
     ok = False
     for _ in range(60):
@@ -556,7 +558,60 @@ def t_regresion(b):
     ctx.close()
 
 
-TESTS = {"regresion": t_regresion, "tutorial": t_tutorial, "vidas": t_vidas, "plus": t_plus, "repaso": t_repaso, "arena": t_arena, "jefa": t_jefa, "vision": t_vision, "repertorio": t_repertorio,
+def t_lugares(b):
+    print("\n[cada pestaña es un lugar: fondo y música propios]")
+    ctx, page = open_app(b, base_state())
+    seen, songs = set(), set()
+    for tab in ["map", "school", "arena", "analyze", "progress"]:
+        page.evaluate(f"setTab('{tab}')"); page.wait_for_timeout(650)
+        seen.add(page.evaluate("getComputedStyle(document.documentElement).backgroundColor"))
+        songs.add(page.evaluate("Music.songFor(Music.view)"))
+    C(len(seen) == 5, "cinco colores de fondo distintos")
+    C(len(songs) == 5, "cinco canciones distintas: " + ", ".join(sorted(songs)))
+    ok = page.evaluate("Promise.all(['mapa','jugar','analizar','progreso'].map(n => fetch('fondos/' + n + '.svg').then(r => r.ok))).then(x => x.every(Boolean))")
+    C(ok, "los dibujos de fondo se publican")
+    page.evaluate("S.settings.music = true"); page.mouse.click(200, 300)
+    for tab in ["arena", "analyze", "progress"]:
+        page.evaluate(f"setTab('{tab}')"); page.wait_for_timeout(1500)
+        C(page.evaluate("Music.playing && Music.song === SONG_OF[Music.view]"), f"al entrar a {tab} cambia la canción")
+    C(not errors(page), "sin errores")
+    ctx.close()
+
+
+def t_envivo(b):
+    print("\n[buscar partidas y análisis en vivo]")
+    ctx, page = open_app(b, base_state(settings={"platform": "chesscom", "user": "prueba", "depth": 14, "music": False}))
+    now = int(time.time())
+    cc_mock(ctx, {"2026/11": [now - 40 * 86400], "2026/12": [now - 3600, now - 7200]})
+    page.evaluate("setTab('analyze'); void fetchGames('prueba')"); page.wait_for_timeout(500)
+    C(page.is_visible(".fichero") and page.is_visible(".fich-lupa"), "al buscar se ve a Karen revisando el fichero")
+    poll(page, "!!document.querySelector('.fich-pile')", 8)
+    C(page.locator(".slip.real").count() == 3, "caen sobre la mesa las partidas que encontró")
+    poll(page, "AZ.view === 'list'", 8)
+    C(page.locator(".games .game").count() == 3, "y pasa a la lista")
+    # cancelar
+    page.evaluate("AZ.view = 'home'; void fetchGames('prueba')"); page.wait_for_timeout(200)
+    page.click("#view-analyze .play-head .icon-btn"); page.wait_for_timeout(2600)
+    C(page.evaluate("AZ.view === 'home'"), "cancelar la búsqueda se respeta")
+    # usuario que no existe
+    ctx.route("https://api.chess.com/pub/player/nadie/**", lambda r: r.fulfill(status=404, body="{}"))
+    page.evaluate("void fetchGames('nadie')"); page.wait_for_timeout(700)
+    C("No existe el usuario" in page.inner_text("#view-analyze"), "un usuario que no existe regresa al formulario con el aviso")
+    page.evaluate("void openGame(AZ.list[0])")
+    poll(page, "LV && LV.shown >= 6", 40)
+    C(page.evaluate("LV.board.fen === LV.A.fens[LV.shown]"), "el tablero avanza con lo que se analiza")
+    C(page.evaluate("LV.cells.filter(c => c.textContent).length >= 6"), "Karen llena la planilla")
+    page.evaluate("setTab('map')"); page.wait_for_timeout(500); page.evaluate("setTab('analyze')"); page.wait_for_timeout(300)
+    C(page.evaluate("(!!LV && LV.shown > 0) || AZ.analysis.done"), "si cambias de pestaña y regresas, sigue donde iba")
+    poll(page, "AZ.analysis.done", 120)
+    page.wait_for_timeout(300)
+    C(page.evaluate("LV === null && engine.onThink === null"), "al terminar se limpia todo")
+    C(page.is_visible(".evalbar") and page.evaluate("AZ.analysis.accuracy > 0"), "y se abre el análisis completo")
+    C(not errors(page), "sin errores: " + "; ".join(errors(page))[:200])
+    ctx.close()
+
+
+TESTS = {"lugares": t_lugares, "envivo": t_envivo, "regresion": t_regresion, "tutorial": t_tutorial, "vidas": t_vidas, "plus": t_plus, "repaso": t_repaso, "arena": t_arena, "jefa": t_jefa, "vision": t_vision, "repertorio": t_repertorio,
          "reto": t_reto, "variantes": t_variantes, "diagnostico": t_diagnostico, "logros": t_logros_tema_teclado, "sw": t_sw, "pantallas": t_pantallas}
 
 if __name__ == "__main__":

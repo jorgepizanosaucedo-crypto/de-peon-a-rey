@@ -323,7 +323,7 @@ def main(argv):
     site_cfg = json.load(open(os.path.join(ROOT, "config", "site.json"), encoding="utf-8"))
     support = site_cfg.get("support") or {}
     site_js = "const SITE = " + json.dumps({"support": {"url": str(support.get("url", "")), "price": str(support.get("price", "1 USD al mes"))}}, ensure_ascii=False) + ";\n"
-    app_js = site_js + "\n".join(rd(f) for f in ["lessons.js", "school.js", "duel.js", "coach.js", "train.js", "arena.js", "app.js"])
+    app_js = site_js + "\n".join(rd(f) for f in ["lessons.js", "school.js", "duel.js", "coach.js", "train.js", "arena.js", "songs.js", "live.js", "app.js"])
     tpl, sample, css = rd("app.template.html"), rd("sample.json"), rd("styles.css")
     page = (tpl.replace("{{STYLES}}", css.strip())
                .replace("{{PIECES}}", pieces_defs())

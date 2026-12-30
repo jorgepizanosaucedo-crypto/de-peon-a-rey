@@ -327,7 +327,7 @@ function duelLobby() {
     h('div', { class: 'du-card' },
       h('div', { class: 'du-meta' },
         h('span', { class: 'du-pct' }, icon('i-star'), h('span', null, `${duelPct(st)} % de estrellas`, h('small', null, ` · empiezas en ${DUEL_TIERS[starTier].name}`))),
-        h('span', null, `${W} ${W === 1 ? 'victoria' : 'victorias'} · ${Lz} ${Lz === 1 ? 'derrota' : 'derrotas'} · ${Dz} tablas`)),
+        h('span', null, `${W} ${W === 1 ? 'victoria' : 'victorias'}, ${Lz} ${Lz === 1 ? 'derrota' : 'derrotas'}, ${Dz} tablas`)),
       ladderHost,
       titles.length ? h('div', { class: 'du-titles' }, titles.map(t => h('span', { class: 'du-title' }, t))) : null,
       h('div', { class: 'section-title', style: { margin: '14px 0 6px' } }, 'Tu color'), colorRow,
@@ -391,7 +391,7 @@ function duelSay(text, o) {
 function duelInfo(text) {
   const G = DU; if (!G || !G.info) return;
   const n = Math.floor(G.g.history().length / 2) + 1;
-  G.info.textContent = text != null ? text : G.over ? '' : G.g.turn() === G.color ? `Jugada ${n} · tu turno` : `Jugada ${n} · ${duelName(G.tier)} piensa…`;
+  G.info.textContent = text != null ? text : G.over ? '' : G.g.turn() === G.color ? `Jugada ${n}: tu turno` : `Jugada ${n}: ${duelName(G.tier)} piensa…`;
 }
 // material capturado: lo que te comiste y lo que te comió Karen
 function duelMat() {
@@ -535,7 +535,7 @@ function duelEnd(tok, res, why, resigned) {
   // en el tablero: corona para quien gana, el rey que pierde se cae (mate) o levanta la bandera; tablas: ½ en los dos reyes
   const winner = res === 'draw' ? null : res === 'win' ? color : color === 'w' ? 'b' : 'w';
   G.board.gameEnd({ winner, reason: G.g.in_checkmate() ? 'mate' : resigned ? 'resign' : '', mine: color,
-    label: res === 'win' ? (G.g.in_checkmate() ? 'Jaque mate · ¡Ganaste!' : '¡Ganaste!') : res === 'loss' ? (G.g.in_checkmate() ? 'Jaque mate · Ganó Karen' : 'Ganó Karen') : 'Tablas' });
+    label: res === 'win' ? (G.g.in_checkmate() ? '¡Jaque mate!' : '¡Ganaste!') : res === 'loss' ? (G.g.in_checkmate() ? 'Jaque mate de Karen' : 'Ganó Karen') : 'Tablas' });
   if (res === 'win') setTimeout(() => celebrate(['#e3141b', '#ffffff', '--brass'], 50), 500);
   setTimeout(() => { if (DU === G) duelResult({ res, why, tier, color, moves, resigned, newBest: rec.newBest, game: rec.D.last[0] }); }, reduceMotion ? 700 : 2300);
 }

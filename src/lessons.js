@@ -692,5 +692,14 @@ const KAREN_LINES = {
   repBad: ['Esa no es la de la línea. Inténtalo otra vez.', 'Casi. Recuerda el plan de esta apertura.', 'No es esa. ¿Qué jugada sigue en la teoría?'],
   repGood: ['¡Línea perfecta!', '¡Sin errores! Así se recuerda.', '¡De memoria! Muy bien.'],
   repDone: ['¡Dominas {line}! Ya es parte de tu repertorio.', '{line}: dominada. ¡Felicidades!'],
+  // mientras analiza tu partida
+  lvStart: ['A ver… Vamos a estudiar tu partida contra {opp}.', 'Saco la lupa y la planilla. Empecemos desde la primera jugada.'],
+  lvBadMe: ['Mmm… {mv}. Aquí se te escapó algo. Lo apunto.', 'Espera. {mv} cambia la partida. Le pongo una marca.', '{mv}… Esta la vamos a platicar.'],
+  lvBadOpp: ['¡Ojo! Con {mv}, {opp} se equivocó. A ver si lo viste.', '{opp} jugó {mv} y te dejó una oportunidad.'],
+  lvGood: ['Llevas varias jugadas muy buenas seguidas. ¡Bien!', 'Esto va muy bien jugado.'],
+  lvMid: ['Terminó la apertura. Ahora viene lo complicado.', 'Ya están las piezas en juego. Aquí se decide todo.'],
+  lvEnd: ['Quedan pocas piezas: ahora cada peón cuenta.'],
+  lvThink: ['Déjame pensar esta posición con calma…', '¿Qué pasaba si jugabas otra cosa? Lo estoy viendo.', 'Stockfish me sopla una idea. La comparo con la tuya.'],
+  lvDone: ['¡Listo! Ya tengo todo apuntado.'],
 };
 if (typeof module !== 'undefined') module.exports = { SCHOOL, KAREN_LINES, START };

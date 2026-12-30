@@ -74,7 +74,7 @@ function plCard() {
       lvRow.append(h('button', { type: 'button', role: 'radio', 'aria-checked': P.lvl === i ? 'true' : 'false', class: 'pl-lv' + (P.lvl === i ? ' on' : '') + (won ? ' won' : ''), style: { '--i': i },
         'aria-label': `Nivel ${i + 1}, ${L.name}, unos ${L.elo} de elo${won ? ', ya le ganaste' : ''}`,
         onclick: () => { P.lvl = i; save(); Sound.play('select'); draw(); } },
-        h('span', { class: 'pl-lv-n' }, String(i + 1)), miniPiece(L.pc, 'pl-lv-pc', i >= 6 ? 'b' : 'w'), h('small', null, '≈' + L.elo), won ? icon('i-star', 'pl-lv-star') : null));
+        h('span', { class: 'pl-lv-n' }, String(i + 1)), miniPiece(L.pc, 'pl-lv-pc', i >= 6 ? 'b' : 'w'), h('small', null, String(L.elo)), won ? icon('i-star', 'pl-lv-star') : null));
     });
     colRow.textContent = '';
     for (const [c, t] of [['w', 'Blancas'], ['r', 'Al azar'], ['b', 'Negras']]) colRow.append(h('button', { type: 'button', 'aria-pressed': P.color === c ? 'true' : 'false', onclick: () => { P.color = c; save(); draw(); } }, t));
@@ -85,15 +85,15 @@ function plCard() {
       const n = P.cur.moves ? Math.ceil(P.cur.moves.split(' ').length / 2) : 0;
       go.append(h('button', { class: 'btn primary big', onclick: () => plStart(P.cur.lvl, P.cur.color, P.cur.clock, P.cur) }, icon('i-play'), `Continuar contra el nivel ${P.cur.lvl + 1} (jugada ${n + 1})`),
         h('button', { class: 'btn ghost', onclick: () => schModal('¿Abandonar la partida?', 'Cuenta como derrota.', [['Seguir jugándola', null, 'primary'], ['Abandonarla', () => { plRecord(P.cur.lvl, 'loss', 'Abandonaste la partida.', null, P.cur.color, false); renderArena(); }]]) }, 'Abandonarla'));
-    } else go.append(h('button', { class: 'btn primary big', onclick: () => plStart(P.lvl, P.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : P.color, P.clock) }, icon('i-play'), `Jugar contra Karen · ${FREE_LV[P.lvl].name}`));
+    } else go.append(h('button', { class: 'btn primary big', onclick: () => plStart(P.lvl, P.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : P.color, P.clock) }, icon('i-play'), `Jugar en nivel ${FREE_LV[P.lvl].name}`));
   };
   draw();
   const W = P.w.reduce((a, b) => a + b, 0), L = P.l.reduce((a, b) => a + b, 0), Dr = P.d.reduce((a, b) => a + b, 0);
   return h('div', { class: 'card pl-card ar-anim' },
     h('div', { class: 'pl-top' }, h('div', { class: 'k-face', 'aria-hidden': 'true' }, fig.body),
       h('div', null, h('h3', null, 'Partida contra Karen'), h('p', { class: 'muted' }, 'Ocho niveles, de principiante a 1750. Puedes deshacer, pedir pistas y analizar la partida al terminar.'),
-        W + L + Dr ? h('small', { class: 'pl-rec' }, `${W} ${W === 1 ? 'victoria' : 'victorias'} · ${L} ${L === 1 ? 'derrota' : 'derrotas'} · ${Dr} tablas`) : null)),
-    h('div', { class: 'section-title', style: { margin: '14px 0 6px' } }, 'Nivel'), lvRow,
+        W + L + Dr ? h('small', { class: 'pl-rec' }, `${W} ${W === 1 ? 'victoria' : 'victorias'}, ${L} ${L === 1 ? 'derrota' : 'derrotas'}, ${Dr} tablas`) : null)),
+    h('div', { class: 'section-title', style: { margin: '14px 0 6px' } }, 'Nivel y elo aproximado'), lvRow,
     h('div', { class: 'pl-opts' }, h('div', null, h('div', { class: 'section-title', style: { margin: '0 0 6px' } }, 'Tu color'), colRow),
       h('div', null, h('div', { class: 'section-title', style: { margin: '0 0 6px' } }, 'Reloj'), clkRow)),
     go);
@@ -162,7 +162,7 @@ async function plStart(lvl, color, clock, resume) {
   root.append(
     h('div', { class: 'ls-head' },
       h('button', { class: 'icon-btn', 'aria-label': 'Salir de la partida', onclick: () => plAskExit() }, icon('i-close')),
-      h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, `Karen · ${FREE_LV[lvl].name}`), h('span', null, `Nivel ${lvl + 1} · ≈${FREE_LV[lvl].elo}${timed ? ' · ' + C[2] : ''}`))),
+      h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, `Karen ${FREE_LV[lvl].name}`), h('span', null, `Nivel ${lvl + 1}${timed ? ', ' + C[2] : ''}`))),
       h('button', { class: 'icon-btn', 'aria-label': 'Girar el tablero', onclick: () => { G.board.flip(G.board.orient === 'w' ? 'b' : 'w'); } }, icon('i-flip'))),
     h('div', { class: 'ls-grid' },
       h('div', { class: 'ls-karen' }, h('div', { class: 'kf' }, G.fig.body), bub),
@@ -200,7 +200,7 @@ function plSay(text, o) {
 function plInfo(text) {
   const G = PL; if (!G || !G.info) return;
   const n = Math.floor(G.g.history().length / 2) + 1;
-  G.info.textContent = text != null ? text : G.over ? '' : G.g.turn() === G.color ? `Jugada ${n} · tu turno` : `Jugada ${n} · Karen piensa…`;
+  G.info.textContent = text != null ? text : G.over ? '' : G.g.turn() === G.color ? `Jugada ${n}: tu turno` : `Jugada ${n}: Karen piensa…`;
 }
 function plMat() { const G = PL; if (!G) return; const sv = DU; DU = G; try { duelMat(); } finally { DU = sv; } }
 function plPersist() {
@@ -383,7 +383,7 @@ function plEnd(tok, res, why, reason) {
   const moves = Math.ceil(G.g.history().length / 2);
   const winner = res === 'draw' ? null : res === 'win' ? G.color : G.color === 'w' ? 'b' : 'w';
   G.board.gameEnd({ winner, reason: reason === 'mate' ? 'mate' : reason === 'resign' || reason === 'time' ? 'resign' : '', mine: G.color,
-    label: res === 'win' ? (reason === 'mate' ? 'Jaque mate · ¡Ganaste!' : '¡Ganaste!') : res === 'loss' ? (reason === 'mate' ? 'Jaque mate · Ganó Karen' : reason === 'time' ? 'Sin tiempo · Ganó Karen' : 'Ganó Karen') : 'Tablas' });
+    label: res === 'win' ? (reason === 'mate' ? '¡Jaque mate!' : '¡Ganaste!') : res === 'loss' ? (reason === 'mate' ? 'Jaque mate de Karen' : reason === 'time' ? 'Se acabó tu tiempo' : 'Ganó Karen') : 'Tablas' });
   if (res === 'win') setTimeout(() => celebrate(['--brass', '--violet', '#ffffff', '--good'], 70), 500);
   const lvl = G.lvl, color = G.color, undos = G.undos, hints = G.hints;
   setTimeout(() => { if (PL === G) plResult({ res, why, lvl, color, moves, clean, undos, hints, game, reason }); }, reduceMotion ? 700 : 2300);
@@ -393,14 +393,14 @@ function plResult({ res, why, lvl, color, moves, clean, undos, hints, game, reas
   const R = PL = { kind: 'result', tok: {}, ty: new Typer(), fig: new KarenFig(KV) };
   const p = h('p'), btns = h('div', { class: 'stack' });
   if (game) btns.append(h('button', { class: 'btn primary', onclick: () => plAnalyze(game) }, icon('i-scan'), 'Analizar la partida'));
-  if (res === 'win' && lvl < FREE_LV.length - 1) btns.append(h('button', { class: 'btn brass', onclick: () => { P.lvl = lvl + 1; save(); plStart(lvl + 1, color === 'w' ? 'b' : 'w', P.clock); } }, `Subir al nivel ${lvl + 2} · ${FREE_LV[lvl + 1].name}`));
+  if (res === 'win' && lvl < FREE_LV.length - 1) btns.append(h('button', { class: 'btn brass', onclick: () => { P.lvl = lvl + 1; save(); plStart(lvl + 1, color === 'w' ? 'b' : 'w', P.clock); } }, `Subir al nivel ${lvl + 2}: ${FREE_LV[lvl + 1].name}`));
   btns.append(h('button', { class: 'btn', onclick: () => plStart(lvl, color === 'w' ? 'b' : 'w', P.clock) }, 'Revancha (con el otro color)'));
   if (res === 'loss' && lvl > 0 && P.l[lvl] >= 2 && !P.w[lvl]) btns.append(h('button', { class: 'btn', onclick: () => { P.lvl = lvl - 1; save(); plStart(lvl - 1, color, P.clock); } }, `Bajar al nivel ${lvl}`));
   btns.append(h('button', { class: 'btn ghost', onclick: () => { plClose(); setTab('arena'); } }, 'Volver a Jugar'));
   const help = !clean ? h('p', { class: 'muted', style: { fontSize: '14px' } }, `Con ${cJoin([undos && `${undos} ${undos === 1 ? 'deshacer' : 'deshaceres'}`, hints && `${hints} ${hints === 1 ? 'pista' : 'pistas'}`].filter(Boolean))}. Sin ayudas, la victoria cuenta para los logros.`) : null;
   root.append(h('div', { class: 'result ls-result pl-res-' + res },
     h('div', { class: 'ls-karen solo' }, h('div', { class: 'kf full' }, R.fig.body), h('div', { class: 'speech ls-say', onclick: () => R.ty.finish() }, h('span', { class: 'm-name' }, MASCOT.name), p)),
-    h('div', { class: 'section-title' }, `Karen · Nivel ${lvl + 1} · ${FREE_LV[lvl].name}`),
+    h('div', { class: 'section-title' }, `Karen ${FREE_LV[lvl].name}, nivel ${lvl + 1}`),
     h('h2', null, res === 'win' ? '¡Ganaste!' : res === 'loss' ? 'Ganó Karen' : 'Tablas'),
     h('p', { class: 'muted' }, `${why} ${moves} ${moves === 1 ? 'jugada' : 'jugadas'}.`), help,
     h('div', { class: 'stat-grid du-stats' },
@@ -575,7 +575,7 @@ function repOpen() {
       const x = S.rep[r.id], due = x && !x.m && x.d <= now, lv = x ? (x.m ? 4 : x.b) : 0;
       box.append(h('button', { class: 'card rep-row' + (due ? ' due' : '') + (x && x.m ? ' mast' : ''), onclick: () => repTrain(r.id) },
         miniPiece(side === 'w' ? 'k' : 'k', 'rep-pc', side),
-        h('span', { class: 'rep-t' }, h('strong', null, r.name), h('small', null, x && x.m ? 'Dominada' : due ? 'Toca hoy' : x ? `Vuelve ${repWhen(x.d)}` : `${Math.ceil(r.sans.length / 2)} jugadas · ${r.block}`)),
+        h('span', { class: 'rep-t' }, h('strong', null, r.name), h('small', null, x && x.m ? 'Dominada' : due ? 'Toca hoy' : x ? `Vuelve ${repWhen(x.d)}` : `${Math.ceil(r.sans.length / 2)} jugadas, ${r.block.toLowerCase()}`)),
         h('span', { class: 'rep-lv', 'aria-label': `Nivel ${lv} de 4` }, [0, 1, 2, 3].map(i => h('i', { class: i < lv ? 'on' : '' })))));
     }
     root.append(box);

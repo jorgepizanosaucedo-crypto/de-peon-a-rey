@@ -56,6 +56,8 @@
 - **Practica con tus errores:** cada error de tus partidas se vuelve un puzzle, agrupado por tipo (piezas sin defensa, tácticas que no ves, mates…). Al resolverlo o fallarlo, Karen te explica qué pasó en tu partida.
 - **Karen, la mascota:** da el tutorial, enseña en la Escuela y te aconseja de vez en cuando, con cientos de frases distintas. Pone cara y gesto según lo que dice (señala lo que te está explicando, levanta el puño o el pulgar cuando aciertas, saluda con ✌ y guiño, se pone nerviosa cuando algo sale mal…), parpadea, mueve la boca al hablar y sostiene la lupa cuando analiza.
 - **Vidas:** cinco vidas que se recuperan cada 30 minutos; se pierde una por cada puzzle fallado en los niveles y al salir a la mitad. El repaso, tus errores, el reto diario, la Escuela y las partidas contra Karen no gastan vidas. Con el Pase de apoyo (opcional) las vidas no tienen límite y apoyas a que la app siga gratis.
+- **Cada pestaña es un lugar:** el mapa, el cuaderno de la Escuela, el club de ajedrez, la mesa de detective y la sala de trofeos tienen su propio fondo dibujado y su propia canción.
+- **Análisis en vivo:** mientras Stockfish revisa tu partida, el tablero avanza, la lupa sigue la jugada que está pensando y Karen llena la planilla y comenta.
 - **Detalles:** música tranquila en los menús, lo-fi para estudiar en la Escuela y un tema propio para el duelo, foto de perfil, varios perfiles en la misma computadora y cuentas opcionales para sincronizar entre dispositivos.
 
 ## Cómo está hecho
@@ -87,6 +89,6 @@ Karen, la mascota, fue ilustrada por **Karen**.
 - [chess.js](https://github.com/jhlywa/chess.js): BSD-2. [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk): Apache-2.0.
 - Piezas Cburnett, vía cm-chessboard: CC BY-SA 3.0.
 - Nombres de aperturas de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings): CC0.
-- Tipografías Bricolage Grotesque, Atkinson Hyperlegible e IBM Plex Mono: SIL Open Font License.
+- Tipografías Shantell Sans, Atkinson Hyperlegible e IBM Plex Mono: SIL Open Font License.
 
 ¿Quieres correrlo en tu computadora, generar más puzzles o publicar tu copia? Ve [`DESARROLLO.md`](DESARROLLO.md).

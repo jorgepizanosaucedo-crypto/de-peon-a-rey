@@ -794,7 +794,7 @@ class Board {
 
 // ---------------------------------------------------------------- motor
 class Engine {
-  constructor() { this.w = null; this.ready = null; this.queue = Promise.resolve(); this.listeners = []; this.name = ''; }
+  constructor() { this.onThink = null; this.w = null; this.ready = null; this.queue = Promise.resolve(); this.listeners = []; this.name = ''; }
   init() {
     if (!this.ready) {
       this.ready = this._start('engine/stockfish-17.1-lite-single-03e3232.js', 'Stockfish 17.1')
@@ -847,6 +847,7 @@ class Engine {
             const v = +m[2];
             if (m[1] === 'cp') lines[k] = { cp: turnW ? v : -v, mate: null, pv };
             else { const mate = turnW ? v : -v; lines[k] = { cp: mate > 0 ? 10000 - Math.abs(mate) * 10 : -10000 + Math.abs(mate) * 10, mate, pv }; }
+            if (k === 1 && !only && this.onThink) this.onThink(fen, lines[1]); // para ver en el tablero lo que va pensando
           }
         } else if (line.startsWith('bestmove')) {
           this.listeners = this.listeners.filter(x => x !== fn);
@@ -895,7 +896,7 @@ class Engine {
   newGame() { if (this.w) { this.w.postMessage('ucinewgame'); this.w.postMessage('isready'); } }
 }
 const engine = new Engine();
-const APP_VERSION = '2.10';
+const APP_VERSION = '2.11';
 
 // ---------------------------------------------------------------- sonido y celebraciones
 // Sonidos sintetizados con Web Audio: no hay archivos que descargar y funcionan sin conexión.
@@ -1026,6 +1027,10 @@ const Sound = {
           break;
         case 'streak': this.noiseSweep(t, 0.5, 300, 2600, 0.05, 'bandpass', 1.2, true); [523, 659, 880].forEach((f, i) => this.tone(t + 0.32 + i * 0.06, f, 0.3, 0.05, 'triangle')); break;
         case 'tick': this.click(t, 3800, 0.12); break;
+        // ---- papeles de Karen: pasar una hoja, escribir una jugada con lápiz y poner un sello
+        case 'page': this.noiseSweep(t, 0.16, 1800, 5200, 0.045, 'bandpass', 0.9); this.click(t + 0.12, 1400, 0.06); break;
+        case 'pencil': this.noiseSweep(t, 0.05, 4200, 5600, 0.028, 'bandpass', 1.6); this.noiseSweep(t + 0.07, 0.06, 5200, 3900, 0.026, 'bandpass', 1.6); break;
+        case 'stamp': this.click(t, 420, 0.34); this.tone(t, 130, 0.12, 0.09, 'sine', 70); break;
         case 'planDone':
           [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(t + i * 0.08, f, 0.32, 0.06, 'triangle'));
           [1047, 1319, 1568].forEach(f => this.tone(t + 0.45, f, 0.9, 0.035, 'sine')); this.noiseSweep(t + 0.42, 0.9, 9000, 6000, 0.025, 'highpass', 0.7);
@@ -1183,14 +1188,16 @@ const DUEL = (() => {
   ];
   return { form: [[P1, null], [P1, m1], [P2, m2], [P1, m1]], bars: 32 };
 })();
+// cada lugar de la app tiene su canción
+const SONG_OF = { map: 'bossa', school: 'lofi', lesson: 'lofi', duel: 'duel', arena: 'swing', game: 'swing', analyze: 'noir', progress: 'vals' };
 const Music = {
   vol: 0.4, playing: false, gesture: false, view: 'map', timer: null, stopT: null, swapT: null, step: 0, nextT: 0, bus: null, song: 'bossa', vinyl: null,
   override: null, duck: 1, // override: una canción (o 'silence') que manda sobre la de la pantalla, como en la cinemática del duelo
-  get bpm() { return this.song === 'lofi' ? 72 : this.song === 'duel' ? 76 : 84; },
+  get bpm() { return SONGS[this.song].bpm; },
   // las canciones suenan igual de fuerte; duck la baja mientras se juega el duelo
-  level() { return this.vol * (this.song === 'lofi' ? 1.2 : this.song === 'duel' ? 0.92 : 1) * this.duck; },
+  level() { return this.vol * SONGS[this.song].gain * this.duck; },
   enabled() { return S.settings.music !== false; },
-  songFor(view) { return this.override && this.override !== 'silence' ? this.override : view === 'duel' ? 'duel' : view === 'school' || view === 'lesson' ? 'lofi' : 'bossa'; },
+  songFor(view) { return this.override && this.override !== 'silence' ? this.override : SONG_OF[view] || 'bossa'; },
   wanted() { return this.enabled() && this.gesture && !document.hidden && this.override !== 'silence' && (this.view !== 'play' || !!this.override); },
   setOverride(song) { this.override = song; this.update(); },
   setDuck(x) {
@@ -1278,7 +1285,7 @@ const Music = {
     a.gain.setValueAtTime(vel, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(a); a.connect(this.bus.perc); o.start(t); o.stop(t + dur + 0.02);
   },
-  playStep(c, k, t) { if (this.song === 'lofi') this.playLofi(c, k, t); else if (this.song === 'duel') this.playDuel(c, k, t); else this.playBossa(c, k, t); },
+  playStep(c, k, t) { if (this.song === 'lofi') this.playLofi(c, k, t); else if (this.song === 'duel') this.playDuel(c, k, t); else if (this.song === 'swing') playSwing(this, c, k, t); else if (this.song === 'noir') playNoir(this, c, k, t); else if (this.song === 'vals') playVals(this, c, k, t); else this.playBossa(c, k, t); },
   strings(c, t, notes, dur, vel) { // cuerdas: sierras desafinadas, filtro cerrado y ataque lento
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300;
     const a = c.createGain(); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(vel, t + 1.1); a.gain.setValueAtTime(vel, t + dur - 0.4); a.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.9);
@@ -1359,18 +1366,18 @@ const Music = {
   stopVinyl() { if (this.vinyl) { try { this.vinyl.stop(); } catch (e) { /* ya parado */ } this.vinyl = null; } },
   setSong(c, song) {
     this.song = song; this.step = 0; this.nextT = c.currentTime + 0.08;
-    const lofi = song === 'lofi', now = c.currentTime;
-    this.bus.tone.frequency.setTargetAtTime(lofi ? 2400 : song === 'duel' ? 3800 : 5200, now, 0.05);
-    this.bus.vin.gain.setTargetAtTime(lofi ? 0.09 : 0, now, 0.1);
-    if (lofi) this.startVinyl(c); else this.stopVinyl();
+    const Z = SONGS[song], now = c.currentTime;
+    this.bus.tone.frequency.setTargetAtTime(Z.tone, now, 0.05);
+    this.bus.vin.gain.setTargetAtTime(Z.vin, now, 0.1);
+    if (Z.vin) this.startVinyl(c); else this.stopVinyl();
   },
   tick() {
     const c = Sound.ctx; if (!c) return;
     if (this.nextT < c.currentTime) this.nextT = c.currentTime + 0.05;
     while (this.nextT < c.currentTime + 0.35) {
       try { this.playStep(c, this.step, this.nextT); } catch (e) { /* nada */ }
-      const form = this.song === 'lofi' ? LOFI : this.song === 'duel' ? DUEL : SONG;
-      this.nextT += 60 / this.bpm / 4; this.step = (this.step + 1) % (form.bars * 16);
+      const Z = SONGS[this.song];
+      this.nextT += 60 / this.bpm / 4; this.step = (this.step + 1) % (Z.bars() * Z.spb);
     }
   },
   start() {
@@ -1379,7 +1386,7 @@ const Music = {
     clearTimeout(this.stopT); clearTimeout(this.swapT); this.swapTo = null;
     const want = this.songFor(this.view);
     if (want !== this.song) this.setSong(c, want);
-    else if (!this.timer) { this.step = Math.floor(this.step / 128) * 128; this.nextT = c.currentTime + 0.1; if (want === 'lofi') this.startVinyl(c); }
+    else if (!this.timer) { { const ph = SONGS[this.song].spb * 8; this.step = Math.floor(this.step / ph) * ph; } this.nextT = c.currentTime + 0.1; if (SONGS[want].vin) this.startVinyl(c); }
     if (!this.timer) this.timer = setInterval(() => this.tick(), 60);
     this.playing = true;
     const g = this.bus.master.gain, now = c.currentTime;
@@ -2044,8 +2051,10 @@ const wp = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamp(cp, -10000, 10
 
 // ---------------------------------------------------------------- interfaz general
 let currentTab = 'map';
+const PLACE_OF = { map: 'mapa', play: 'mapa', school: 'escuela', lesson: 'escuela', duel: 'escuela', arena: 'jugar', game: 'jugar', analyze: 'analizar', progress: 'progreso' };
 function showView(name) {
   Music.view = name; Music.update();
+  document.documentElement.dataset.place = PLACE_OF[name] || 'mapa'; // cada pestaña tiene su propio fondo
   if (SCH_TY && name !== 'school') SCH_TY.stop();
   if (!tour && Mascot.shown) Mascot.hide();
   for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
@@ -2063,7 +2072,7 @@ function setTab(name) {
   if (DU) duelClose();
   if (PL) plClose();
   currentTab = name;
-  $('#app').classList.remove('wide');
+  $('#app').classList.remove('wide', 'live');
   for (const t of $$('.tab')) t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
   const ti = TABS.indexOf(name);
   if (ti >= 0) $('.tabbar-inner').style.setProperty('--ti', ti);
@@ -2107,7 +2116,7 @@ function toggleQuickMenu(btn) {
   const m = h('div', { class: 'qmenu', role: 'dialog', 'aria-label': 'Tu perfil' },
     h('div', { class: 'qhead' }, avatarEl(), h('div', { class: 'qwho' }, h('strong', null, P.name || 'Jugador'), h('small', null, signed ? (A.email || 'Cuenta conectada') : 'Perfil en este navegador'))),
     row('Efectos', 'Piezas, aciertos y errores', S.settings.sound !== false, v => { S.settings.sound = v; if (v) Sound.play('move'); }),
-    row('Música', 'Fondo tranquilo en los menús', S.settings.music !== false, v => { S.settings.music = v; Music.gesture = true; Music.update(); }),
+    row('Música', 'Una canción para cada pestaña', S.settings.music !== false, v => { S.settings.music = v; Music.gesture = true; Music.update(); }),
     row(`Consejos de ${MASCOT.name}`, 'Aparece de vez en cuando', S.settings.mascot !== false, v => {
       S.settings.mascot = v;
       if (!v) Mascot.hide(); else Mascot.say('¡Aquí sigo! Te daré un consejo de vez en cuando.', { mood: 'wave', emote: 'sparkle', force: true });
@@ -2453,7 +2462,7 @@ function infCard() {
       h('div', { class: 'inf-k' }, 'Modo infinito'),
       h('h3', null, 'Todos los mundos, sin final'),
       h('p', { class: 'inf-meta' }, gated ? 'Se abre al terminar lo básico en la Escuela.'
-        : I.best ? ['Tu récord: ', h('strong', null, `${I.best} puzzle${I.best === 1 ? '' : 's'}`), ` · nivel ${I.bestLv}`]
+        : I.best ? ['Tu récord: ', h('strong', null, `${I.best} puzzle${I.best === 1 ? '' : 's'}`), ` (nivel ${I.bestLv})`]
           : 'Tres corazones. Cada 5 puzzles subes de nivel y se pone más difícil.'),
       h('button', { class: 'btn small inf-btn', disabled: gated, onclick: () => startInfinite() }, I.best ? 'Superar mi récord' : 'Jugar')),
     infinitySvg('inf-svg'));
@@ -3124,9 +3133,11 @@ function isTrivialOnlyMove(A, i, prevErr) {
 function renderAnalyze() {
   const root = $('#view-analyze'); root.textContent = '';
   $('#app').classList.toggle('wide', AZ.view === 'analysis' && !!AZ.analysis && !!AZ.analysis.done);
+  $('#app').classList.toggle('live', AZ.view === 'analysis' && !!AZ.analysis && !AZ.analysis.done && !AZ.analysis.error);
   // al cambiar de pantalla dentro del Analizador se empieza arriba
   if (AZ.shown !== AZ.view) { if (AZ.shown) window.scrollTo(0, 0); AZ.shown = AZ.view; }
   if (AZ.view === 'analysis' && AZ.analysis) return renderAnalysis(root);
+  if (AZ.view === 'search') return renderSearch(root);
   if (AZ.view === 'list') return renderGameList(root);
   if (AZ.view === 'mine') return renderMineView(root);
   if (AZ.view === 'diag') return renderDiag(root);
@@ -3144,7 +3155,7 @@ function renderAnalyze() {
   const form = h('form', { class: 'card stack', onsubmit: e => { e.preventDefault(); fetchGames(user.value.trim()); } },
     h('div', { class: 'row' }, plat),
     h('label', { class: 'field', for: 'az-user' }, 'Usuario', user),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', disabled: AZ.loading ? true : null }, AZ.loading ? 'Buscando…' : 'Buscar mis partidas')),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', }, 'Buscar mis partidas')),
     AZ.fetchErr ? h('div', { class: 'notice bad' }, AZ.fetchErr) : null);
   root.append(form, diagCard(user));
 
@@ -3166,7 +3177,7 @@ function renderAnalyze() {
   for (const [d, label] of DEPTHS) dseg.append(h('button', { type: 'button', 'aria-pressed': set.depth === d ? 'true' : 'false', onclick: () => { set.depth = d; save(); renderAnalyze(); } }, label));
   root.append(h('p', { class: 'section-title', style: { marginTop: '24px' } }, 'Profundidad del motor'),
     h('div', { class: 'row' }, dseg, h('span', { class: 'muted', style: { fontSize: '14px' } },
-      set.depth >= 18 ? 'El más preciso. Puede tardar varios minutos en el celular.' : set.depth <= 12 ? 'Rápido, pero se le escapan algunos errores.' : 'Recomendado: casi igual de preciso que Stockfish completo.')));
+      set.depth >= 22 ? 'El más preciso. Puede tardar varios minutos en el celular.' : set.depth <= 14 ? 'Rápido, pero se le escapan algunos errores.' : 'Recomendado: casi igual de preciso que Stockfish completo.')));
 
   // historial
   const hist = S.games.filter(g => g.v === 2);
@@ -3175,7 +3186,7 @@ function renderAnalyze() {
     const box = h('div', { class: 'games' });
     for (const g of hist.slice().reverse()) {
       const c = g.counts[g.userColor] || {};
-      box.append(gameRow(g, () => { AZ.analysis = hydrate(g); AZ.idx = 0; AZ.view = 'analysis'; renderAnalyze(); }, `Precisión ${g.accuracy}% · ${c.blunder || 0} graves · ${c.mistake || 0} errores${c.brilliant ? ' · ' + c.brilliant + ' brillante' + (c.brilliant > 1 ? 's' : '') : ''}`));
+      box.append(gameRow(g, () => { AZ.analysis = hydrate(g); AZ.idx = 0; AZ.view = 'analysis'; renderAnalyze(); }, `Precisión ${g.accuracy}%, ${c.blunder || 0} graves, ${c.mistake || 0} errores${c.brilliant ? ' y ' + c.brilliant + ' brillante' + (c.brilliant > 1 ? 's' : '') : ''}`));
     }
     root.append(box);
   }
@@ -3186,7 +3197,7 @@ function gameRow(g, onOpen, metaText) {
     h('span', { class: 'res ' + res, 'aria-hidden': 'true' }),
     h('div', { class: 'info' },
       h('div', { class: 'vs' }, `vs ${g.opp || '?'}${g.oppRating ? ' (' + g.oppRating + ')' : ''}`),
-      h('div', { class: 'meta' }, metaText || [g.userResult === 'win' ? 'Ganaste' : g.userResult === 'loss' ? 'Perdiste' : 'Tablas', g.timeClass, g.date].filter(Boolean).join(' · '))),
+      h('div', { class: 'meta' }, metaText || [g.userResult === 'win' ? 'Ganaste' : g.userResult === 'loss' ? 'Perdiste' : 'Tablas', g.timeClass, g.date].filter(Boolean).join(', '))),
     h('button', { class: 'btn small', onclick: onOpen }, metaText ? 'Ver' : 'Analizar'));
 }
 const USER_RE = /^[A-Za-z0-9_-]{2,30}$/; // usuarios de Chess.com y Lichess
@@ -3195,28 +3206,39 @@ async function fetchGames(user) {
   if (!user) { AZ.fetchErr = 'Escribe tu usuario.'; return renderAnalyze(); }
   if (!USER_RE.test(user)) { AZ.fetchErr = 'Ese usuario no es válido: solo letras, números, guion y guion bajo.'; return renderAnalyze(); }
   S.settings.user = user; save();
-  AZ.loading = true; AZ.fetchErr = null; renderAnalyze();
+  AZ.fetchErr = null; AZ.view = 'search'; AZ.search = { user, platform: S.settings.platform, step: 0, n: 0, t0: Date.now() };
+  const srch = AZ.search; renderAnalyze();
+  const step = o => { if (AZ.search === srch) searchStep(o); };
   try {
-    AZ.list = S.settings.platform === 'lichess' ? await fetchLichess(user) : await fetchChessCom(user);
+    const list = S.settings.platform === 'lichess' ? await fetchLichess(user, 25, step) : await fetchChessCom(user, 25, step);
+    if (AZ.search !== srch) return; // la persona canceló o buscó otra cosa
+    AZ.list = list;
     if (!AZ.list.length) throw userErr('No encontramos partidas recientes de ajedrez estándar para ese usuario.');
-    AZ.view = 'list';
+    await searchFound(srch, list);
+    if (AZ.search !== srch) return;
+    AZ.view = 'list'; AZ.freshList = true;
   } catch (e) {
+    if (AZ.search !== srch) return;
+    AZ.view = 'home'; Sound.play('nope');
     AZ.fetchErr = e && e.userMsg ? e.userMsg : (e instanceof TypeError ? 'No se pudo conectar con ' + (S.settings.platform === 'lichess' ? 'Lichess' : 'Chess.com') + '. Revisa tu internet o pega el PGN abajo.' : (e.message || 'Algo falló al buscar tus partidas.'));
   }
-  AZ.loading = false; renderAnalyze();
+  AZ.search = null;
+  if (currentTab === 'analyze') renderAnalyze();
 }
 function userErr(msg) { const e = new Error(msg); e.userMsg = msg; return e; }
 // max: cuántas partidas traer (25 para la lista; el diagnóstico de Karen pide más). Para más de 25 se revisan
 // más meses hacia atrás, hasta dos años.
-async function fetchChessCom(user, max = 25) {
+async function fetchChessCom(user, max = 25, step = () => {}) {
   const u = user.toLowerCase();
   const a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
   if (a.status === 404) throw userErr(`No existe el usuario "${user}" en Chess.com.`);
   if (!a.ok) throw userErr('Chess.com no respondió. Intenta de nuevo en un momento.');
   const { archives = [] } = await a.json();
   const out = [];
+  step({ step: 1, months: archives.length });
   // solo se siguen direcciones de la API de Chess.com
   for (const url of archives.filter(x => typeof x === 'string' && x.startsWith('https://api.chess.com/pub/player/')).slice(max > 25 ? -24 : -3).reverse()) {
+    step({ step: 2, month: url.split('/').slice(-2).join('-'), n: out.length });
     const r = await fetch(url); if (!r.ok) continue;
     const j = await r.json();
     for (const g of (j.games || []).slice().reverse()) {
@@ -3233,10 +3255,11 @@ async function fetchChessCom(user, max = 25) {
   }
   return out;
 }
-async function fetchLichess(user, max = 25) {
+async function fetchLichess(user, max = 25, step = () => {}) {
   const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${max}&pgnInJson=true&opening=true`, { headers: { Accept: 'application/x-ndjson' } });
   if (r.status === 404) throw userErr(`No existe el usuario "${user}" en Lichess.`);
   if (!r.ok) throw userErr('Lichess no respondió. Intenta de nuevo en un momento.');
+  step({ step: 2, n: 0 });
   const text = await r.text(); const out = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
@@ -3258,8 +3281,8 @@ function renderGameList(root) {
     h('div', { class: 't' }, h('div', { class: 'k' }, S.settings.platform === 'lichess' ? 'Lichess' : 'Chess.com'), h('h2', null, 'Partidas de ' + S.settings.user))));
   root.append(diagCard(null));
   root.append(h('p', { class: 'muted' }, 'O revisa una por una. Empieza por una derrota: ahí están los errores que más puntos te cuestan.'));
-  const box = h('div', { class: 'games' });
-  for (const g of AZ.list) box.append(gameRow(g, () => openGame(g)));
+  const box = h('div', { class: 'games' + (AZ.freshList ? ' deal' : '') }); AZ.freshList = false;
+  AZ.list.forEach((g, i) => { const r = gameRow(g, () => openGame(g)); r.style.setProperty('--i', Math.min(i, 12)); box.append(r); });
   root.append(box);
 }
 const PGN_MAX = 200000;
@@ -3328,6 +3351,7 @@ async function openGame(g) {
     updateProgress(i + 1, A.fens.length, Date.now() - t0);
   }
   await loadOpenings();
+  await liveFinish(A);
   if (AZ.running !== token) return;
   AZ.running = null;
   // Karen lo cuenta en su globo, junto al tablero (con los errores nuevos que quedaron para practicar)
@@ -3339,8 +3363,8 @@ function updateProgress(done, total, ms) {
   const bar = $('#az-progress'); const txt = $('#az-progress-txt');
   if (bar) bar.style.width = (100 * done / total) + '%';
   if (txt) {
-    const left = done > 3 ? Math.round((ms / done) * (total - done) / 1000) : null;
-    txt.textContent = `Analizando posición ${done} de ${total}…` + (left != null ? ` Faltan unos ${left < 60 ? left + ' s' : Math.ceil(left / 60) + ' min'}.` : '');
+    const mv = Math.ceil(done / 2), all = Math.ceil((total - 1) / 2), left = done > 3 ? Math.round((ms / done) * (total - done) / 1000) : null;
+    txt.textContent = `Jugada ${Math.min(mv, all)} de ${all}.` + (left ? ` Faltan unos ${left < 60 ? left + ' s' : Math.ceil(left / 60) + ' min'}.` : '');
   }
 }
 function finalizeAnalysis(A) {
@@ -3466,14 +3490,10 @@ function renderAnalysis(root) {
   const userName = A.userColor === 'w' ? 'blancas' : 'negras';
   root.append(h('div', { class: 'play-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Volver', onclick: () => { AZ.running = null; AZ.line = null; AZ.view = AZ.back || (AZ.list.length ? 'list' : 'home'); AZ.back = null; renderAnalyze(); } }, icon('i-close')),
-    h('div', { class: 't' }, h('div', { class: 'k' }, `Tú con ${userName}${A.date ? ' · ' + A.date : ''}`), h('h2', null, `vs ${A.opp || 'Rival'}`))));
+    h('div', { class: 't' }, h('div', { class: 'k' }, `Tú con ${userName}${A.date ? ', ' + A.date : ''}`), h('h2', null, `vs ${A.opp || 'Rival'}`))));
   if (A.error) { root.append(h('div', { class: 'notice bad' }, A.error)); return; }
   if (!A.done) {
-    root.append(h('div', { class: 'card stack' },
-      h('strong', null, 'Stockfish está revisando la partida'),
-      h('div', { class: 'progress' }, h('div', { id: 'az-progress', style: { width: (100 * A.cps.length / A.fens.length) + '%' } })),
-      h('div', { class: 'muted', id: 'az-progress-txt', style: { fontSize: '14px' } }, engine.name ? `Analizando posición ${A.cps.length} de ${A.fens.length}…` : 'Cargando el motor…'),
-      h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Todo se calcula en tu dispositivo. No cierres esta pestaña.')));
+    renderLive(root, A);
     return;
   }
   const grid = h('div', { class: 'az-grid' });
@@ -3652,7 +3672,7 @@ function azGameEnd(A, step) {
   else if (A.userResult === 'loss') winner = A.userColor === 'w' ? 'b' : 'w';
   else if (A.userResult !== 'draw') return;
   const mine = A.userColor, won = winner === mine;
-  const label = winner ? (reason === 'mate' ? 'Jaque mate · ' : '') + (won ? '¡Ganaste!' : 'Ganó ' + (A.opp || 'tu rival')) : 'Tablas';
+  const label = winner ? (reason === 'mate' ? 'Jaque mate. ' : '') + (won ? '¡Ganaste!' : 'Ganó ' + (A.opp || 'tu rival')) : 'Tablas';
   azBoard.gameEnd({ winner, reason, mine, label, quiet: !step });
   if (step && won) setTimeout(() => celebrate(['--brass', '#ffffff', '--c-brill', '--violet'], 70), 450);
 }
@@ -3765,9 +3785,9 @@ function renderProgress() {
     root.append(h('div', { class: 'card inf-prog' }, infinitySvg('inf-svg'),
       h('div', { style: { minWidth: 0 } },
         h('div', { class: 'section-title', style: { margin: 0 } }, 'Modo infinito'),
-        I.runs ? h('div', null, h('strong', null, `Récord: ${I.best} puzzle${I.best === 1 ? '' : 's'}`), I.best ? ` · nivel ${I.bestLv}` : '')
+        I.runs ? h('div', null, h('strong', null, `Récord: ${I.best} puzzle${I.best === 1 ? '' : 's'}`), I.best ? ` (nivel ${I.bestLv})` : '')
           : h('div', null, 'Todavía no lo juegas.'),
-        I.runs ? h('div', { class: 'muted', style: { fontSize: '14px' } }, `Mejor racha: ${I.bestRun} · ${I.runs} partida${I.runs === 1 ? '' : 's'} · ${I.total} resueltos`) : null),
+        I.runs ? h('div', { class: 'muted', style: { fontSize: '14px' } }, `Mejor racha: ${I.bestRun}. ${I.runs} partida${I.runs === 1 ? '' : 's'}, ${I.total} resueltos.`) : null),
       schoolGated() ? null : h('button', { class: 'btn small', onclick: () => startInfinite() }, 'Jugar')));
   }
 
@@ -4547,8 +4567,9 @@ function registerSW() {
     reg.addEventListener('updatefound', () => ask(reg.installing));
     setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
   }).catch(() => { /* sin service worker: la app funciona igual con conexión */ });
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloading) return; reloading = true; location.reload(); });
+  // en la primera visita el service worker toma la página sin recargarla; solo se recarga al actualizar de versión
+  let first = !navigator.serviceWorker.controller, reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (first) { first = false; return; } if (reloading) return; reloading = true; location.reload(); });
 }
 function updateBanner(w) {
   if ($('.upd-bar')) return;
@@ -4568,6 +4589,7 @@ const quitRun = S.run && S.run.dev === devId() && Date.now() - S.run.at < 12 * 3
 if (S.run) { S.run = null; if (quitRun) spendLife(true); else localSave(); }
 booted = true;
 applyBoardTheme();
+document.documentElement.dataset.place = 'mapa';
 renderChips();
 renderMap(true);
 initAccount();

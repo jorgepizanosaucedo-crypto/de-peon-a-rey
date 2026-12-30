@@ -251,7 +251,7 @@ function planStart(x) {
 function planSub(x) {
   if (x.k === 'review') return `${srsDueCount('p')} puzzles fallados te esperan hoy`;
   if (x.k === 'mine') return `${srsDueCount('m')} errores de tus partidas para hoy`;
-  if (x.k === 'weak') return WORLD_META[x.w] ? `5 puzzles de ${WORLD_META[x.w].name.toLowerCase()} · no gasta vidas` : '';
+  if (x.k === 'weak') return WORLD_META[x.w] ? `5 puzzles de ${WORLD_META[x.w].name.toLowerCase()}, sin gastar vidas` : '';
   if (x.k === 'lesson') { const f = schAll().find(o => o.l.id === x.id); return f ? f.l.name : ''; }
   if (x.k === 'daily') return 'Los mismos 5 puzzles para todos';
   if (x.k === 'karen') return 'Sin presión: puedes deshacer y pedir pistas';
@@ -373,5 +373,5 @@ function achSection() {
     grid.append(h('button', { class: 'ach' + (on ? ' on' : ''), style: { '--i': i }, type: 'button', 'aria-label': `${a[1]}: ${a[2]}${on ? ' (conseguido)' : ''}`, onclick: e => { Sound.play(on ? 'star' : 'nope', 0, 1); toast(`${a[1]}: ${a[2]}${on ? ' ¡Conseguido!' : ''}`); const m = e.currentTarget.querySelector('.medal'); m.classList.remove('wig'); void m.offsetWidth; m.classList.add('wig'); } },
       achMedal(a, on), h('span', { class: 'ach-n' }, a[1])));
   });
-  return [h('p', { class: 'section-title', style: { marginTop: '22px' } }, `Logros · ${got} de ${ACH.length}`), h('div', { class: 'card' }, h('div', { class: 'ach-track' }, h('i', { style: { width: (100 * got / ACH.length) + '%' } })), grid)];
+  return [h('p', { class: 'section-title', style: { marginTop: '22px' } }, `Logros: ${got} de ${ACH.length}`), h('div', { class: 'card' }, h('div', { class: 'ach-track' }, h('i', { style: { width: (100 * got / ACH.length) + '%' } })), grid)];
 }

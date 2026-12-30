@@ -828,6 +828,7 @@ async function dgAnalyze(g, tok) {
   for (let i = 0; i < A.fens.length; i++) {
     if (!DG || DG.tok !== tok) return null;
     const ev = await engine.analyze(A.fens[i], DG_DEPTH, 1);
+    dgShow(A, i);
     A.cps[i] = Math.round(ev.cp); A.best[i] = ev.best; A.cps2[i] = null; A.pvs[i] = pvStr(ev.pv);
     if (DG && DG.tok === tok) { DG.pos = i + 1; if (i % 4 === 3) dgTick(); }
   }
@@ -872,6 +873,7 @@ function dgTick(gameDone) {
   const bar = $('#dg-bar'), txt = $('#dg-txt'), chips = $('#dg-chips');
   if (!DG) return;
   const D = S.diag, left = dgLeft();
+  if (AZ.dgEl) AZ.dgEl.classList.toggle('seek', !DG.paused && (DG.phase === 'fetch' || !!DG.fetching));
   const cur = DG.posN ? DG.pos / DG.posN : 0;
   let frac = 0;
   if (DG.phase === 'new') frac = DG.total ? (DG.done + cur) / Math.max(1, DG.total) : 0;
@@ -879,16 +881,16 @@ function dgTick(gameDone) {
   if (bar) { bar.style.width = (100 * frac) + '%'; bar.parentNode.classList.toggle('indet', DG.phase === 'fetch' || !!DG.fetching || (DG.phase === 'old' && !(D && D.total))); }
   if (txt) {
     const ms = DG.msPer && left != null && !DG.paused ? Math.round(DG.msPer * left / 1000) : null;
-    const eta = ms == null ? '' : ms < 60 ? ` · faltan unos ${ms} s` : ms < 3600 ? ` · faltan unos ${Math.ceil(ms / 60)} min` : ` · faltan unas ${(ms / 3600).toFixed(ms < 36000 ? 1 : 0).replace('.', ',')} h`;
+    const eta = ms == null ? '' : ms < 60 ? `. Faltan unos ${ms} s` : ms < 3600 ? `. Faltan unos ${Math.ceil(ms / 60)} min` : `. Faltan unas ${(ms / 3600).toFixed(ms < 36000 ? 1 : 0).replace('.', ',')} h`;
     txt.textContent = DG.phase === 'fetch' || DG.fetching ? 'Buscando partidas…'
       : DG.phase === 'new' ? `${DG.done} de ${DG.total} partidas nuevas${eta}`
-        : `${D ? D.n : 0} revisadas${left ? ` · quedan unas ${left}` : ''}${eta}`;
+        : `${D ? D.n : 0} revisadas${left ? `, quedan unas ${left}` : ''}${eta}`;
   }
   // los tipos de error que va encontrando: los nuevos aparecen y los que suben dan un saltito
   if (chips && gameDone) {
     for (const k of DG_ORDER) {
       if (!DG.found[k]) continue;
-      const t = `${DG_NAME[k]} · ${DG.found[k]}`;
+      const t = `${DG_NAME[k]}: ${DG.found[k]}`;
       let el = chips.querySelector(`[data-k="${k}"]`);
       if (!el) chips.append(h('span', { class: 'theme-tag pop', 'data-k': k }, t));
       else if (el.textContent !== t) { el.textContent = t; el.classList.remove('pop', 'bump'); void el.offsetWidth; el.classList.add('bump'); }
@@ -915,13 +917,14 @@ function renderDiagRun(root) {
   root.append(h('div', { class: 'dg-run' + (on ? '' : ' plain') },
     on ? h('div', { class: 'dg-fig', 'aria-hidden': 'true' }, fig.body) : null,
     h('div', { class: (on ? 'speech ' : 'caption ') + 'dg-say', role: 'status', 'aria-live': 'polite', onclick: () => ty.cur && ty.finish() }, on ? h('span', { class: 'm-name' }, MASCOT.name) : null, p)));
+  root.append(dgStage());
   const S2 = S.diag;
   root.append(h('div', { class: 'card stack dg-prog' },
     h('div', { class: 'dg-phase' }, h('span', { class: 'dg-ph' + (D.phase === 'new' ? ' on' : D.newDone || !S2 || !S2.newest ? ' ok' : '') }, 'Partidas nuevas'),
       D.mode === 'all' ? h('span', { class: 'dg-ph' + (D.phase === 'old' ? ' on' : '') }, 'Todo tu historial') : null),
     h('div', { class: 'progress' }, h('div', { id: 'dg-bar' })),
     h('div', { class: 'muted', id: 'dg-txt', style: { fontSize: '14px' } }, ''),
-    h('div', { class: 'dg-chips', id: 'dg-chips' }, DG_ORDER.filter(k => D.found[k]).map(k => h('span', { class: 'theme-tag', 'data-k': k }, `${DG_NAME[k]} · ${D.found[k]}`))),
+    h('div', { class: 'dg-chips', id: 'dg-chips' }, DG_ORDER.filter(k => D.found[k]).map(k => h('span', { class: 'theme-tag', 'data-k': k }, `${DG_NAME[k]}: ${D.found[k]}`))),
     h('div', { class: 'row' }, D.paused ? h('button', { class: 'btn primary', onclick: () => dgResume() }, icon('i-play'), 'Continuar') : h('button', { class: 'btn', onclick: () => dgPause() }, icon('i-pause'), 'Pausar'),
       S2 && S2.n ? h('button', { class: 'btn', onclick: () => { AZ.view = 'diag'; renderAnalyze(); } }, 'Ver lo que llevo') : null),
     h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Todo se calcula en tu dispositivo, unos segundos por partida. Puedes usar el resto de la app mientras reviso, pausar o cerrar: lo revisado queda guardado y sigo justo donde me quedé.')));
@@ -1098,7 +1101,7 @@ function renderDiag(root) {
       const les = dgLessonFor(o.fam), sc = Math.round(100 * (o.w + o.d / 2) / Math.max(1, o.n));
       tb.append(h('div', { class: 'dg-op' },
         h('span', { class: 'dg-dot ' + o.color, title: o.color === 'w' ? 'Con blancas' : 'Con negras' }),
-        h('div', { class: 'dg-op-t' }, h('strong', null, o.fam), h('span', { class: 'muted' }, `Con ${o.color === 'w' ? 'blancas' : 'negras'} · ${o.n} ${o.n > 1 ? 'partidas' : 'partida'} · ${o.w}-${o.l}-${o.d} · ${Math.round(o.acc / o.n)}%`),
+        h('div', { class: 'dg-op-t' }, h('strong', null, o.fam), h('span', { class: 'muted' }, `Con ${o.color === 'w' ? 'blancas' : 'negras'}, ${o.n} ${o.n > 1 ? 'partidas' : 'partida'} (${o.w}-${o.l}-${o.d}), ${Math.round(o.acc / o.n)}%`),
           h('span', { class: 'dg-op-bar', 'aria-hidden': 'true' }, h('i', { class: sc >= 55 ? 'good' : sc <= 40 ? 'bad' : '', style: { width: sc + '%' } }))),
         les ? h('button', { class: 'btn small', onclick: () => schOpen(les) }, 'Lección') : null));
     }
@@ -1154,7 +1157,7 @@ function dgBar(label, n, total, color, sub, extra) {
   const pct = total ? Math.round(100 * n / total) : 0;
   // sin consejo, el botón va en la misma línea que el nombre
   return h('div', { class: 'dg-row' },
-    h('div', { class: 'dg-row-top' }, h('strong', null, label), h('span', { class: 'dg-row-r' }, h('span', { class: 'mono' }, `${n} · ${pct}%`), sub ? null : extra || null)),
+    h('div', { class: 'dg-row-top' }, h('strong', null, label), h('span', { class: 'dg-row-r' }, h('span', { class: 'mono' }, `${n} (${pct}%)`), sub ? null : extra || null)),
     h('div', { class: 'dg-track' }, h('i', { style: { width: Math.max(3, pct) + '%', background: color || 'var(--mine)' } })),
     sub ? h('div', { class: 'dg-row-bot' }, h('div', { class: 'dg-sub' }, sub), extra || null) : null);
 }
