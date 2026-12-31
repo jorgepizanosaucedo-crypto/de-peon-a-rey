@@ -99,11 +99,11 @@ function renderSchool() {
   if (!SCH_TY) SCH_TY = new Typer();
   setTimeout(() => { if (p.isConnected) SCH_TY.type(p, text, fig); }, reduceMotion ? 0 : 350);
 
-  const blocks = SCHOOL.blocks;
+  const blocks = SCHOOL.blocks, cut = root.children.length;
   let num = 0;
   root.append(h('div', { class: 'sc-sec' }, h('h2', null, 'Lo básico'),
     h('p', null, s.needBasics && !s.skip ? 'Desde cero: el tablero, las piezas, las reglas y tus primeros mates.' : 'Si ya sabes jugar es opcional, pero cada bloque también te da su título.')));
-  for (const b of blocks.filter(x => x.kind === 'basic')) root.append(schBlockCard(b, ++num, rec));
+  root.append(h('div', { class: 'sb-grid' }, blocks.filter(x => x.kind === 'basic').map(b => schBlockCard(b, ++num, rec))));
   root.append(h('div', { class: 'sc-sec' }, h('h2', null, 'Teoría'),
     h('p', null, 'En el orden que recomiendan entrenadores y libros: primero los principios y los finales, luego las aperturas y al final los planes del medio juego.')));
   if (!schTheoryOpen()) {
@@ -112,8 +112,9 @@ function renderSchool() {
       h('p', null, 'Las aperturas tienen más sentido cuando ya sabes mover las piezas y dar mate. Si ya sabes jugar, ábrela ahora.'),
       h('button', { class: 'btn small', onclick: () => schSkipBasics() }, 'Ya sé jugar')));
   }
-  for (const b of blocks.filter(x => x.kind === 'theory')) root.append(schBlockCard(b, ++num, rec));
+  root.append(h('div', { class: 'sb-grid' }, blocks.filter(x => x.kind === 'theory').map(b => schBlockCard(b, ++num, rec))));
   root.append(h('p', { class: 'credits' }, 'Cada posición y cada jugada de las lecciones se revisó con Stockfish. Las aperturas siguen las líneas principales de la teoría; sus nombres vienen del libro de aperturas de Lichess.'));
+  colSplit(root, 'cols-school', [0, cut]).firstChild.classList.add('stick'); stickCol();
   duelMaybeIntro(); // si con esta lección terminaste todo, aparece el nivel secreto
 }
 function schBlockCard(b, num, rec) {

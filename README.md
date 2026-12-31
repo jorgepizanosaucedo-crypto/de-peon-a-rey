@@ -65,7 +65,7 @@
 - Página estática en HTML, CSS y JavaScript, sin frameworks ni servidor. Funciona sin conexión (service worker) y avisa cuando hay versión nueva.
 - Pruebas de punta a punta con Playwright que corren solas en GitHub Actions en cada push.
 - Stockfish 17.1 en WebAssembly dentro de un Web Worker; tablero propio en SVG.
-- Sonidos y música generados con Web Audio, sin archivos de audio.
+- Sonidos de verdad: piezas de madera, papel y lápiz grabados, y música tocada con instrumentos reales (piano, contrabajo, flauta, clarinete, trompeta con sordina…).
 - 1950 puzzles generados con Stockfish y revisados para que tengan una solución única. Cada posición, respuesta y práctica de la Escuela también se revisó con Stockfish.
 - Cuentas opcionales con Firebase (Google o correo).
 
@@ -89,6 +89,7 @@ Karen, la mascota, fue ilustrada por **Karen**.
 - [chess.js](https://github.com/jhlywa/chess.js): BSD-2. [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk): Apache-2.0.
 - Piezas Cburnett, vía cm-chessboard: CC BY-SA 3.0.
 - Nombres de aperturas de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings): CC0.
+- Sonidos: grabaciones CC0 de [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), [Kenney](https://kenney.nl), OpenGameArt y Freesound (detalle en [`assets/sonidos/LICENSE.txt`](assets/sonidos/LICENSE.txt)).
 - Tipografías Shantell Sans, Atkinson Hyperlegible e IBM Plex Mono: SIL Open Font License.
 
 ¿Quieres correrlo en tu computadora, generar más puzzles o publicar tu copia? Ve [`DESARROLLO.md`](DESARROLLO.md).

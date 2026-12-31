@@ -1,0 +1,21 @@
+Sonidos de De Peón a Rey
+========================
+
+Todos son grabaciones reales con licencia CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
+Se recortaron, afinaron, mezclaron e igualaron de volumen con tools/make_sonidos.py.
+
+Instrumentos (piano, bajo, marimba, campana, arpa, flauta, clarinete, sordina, trompeta, cuerdas) y percusión
+(aro, bombo, clave, crece, gong, platillo, redoble, ride, shaker, tarola, timbal, triangulo):
+  VSCO 2: Community Edition, de Versilian Studios (Sam Gossner y Simon Dalzell; cortes de Elan Hickler).
+  https://github.com/sgossner/VSCO-2-CE
+
+Piezas, tablero y papel (pieza, comer, tomar, golpe, hoja, sello):
+  Impact Sounds y RPG Audio, de Kenney (https://kenney.nl). El toque de madera de las piezas es de VSCO 2.
+
+Lápiz, reloj, rama y corcho (lapiz, tic, rama, corcho):
+  Autores de OpenGameArt (https://opengameart.org), grabaciones CC0.
+Fósforo (fosforo):
+  scalywhale, en Freesound (https://freesound.org/s/423811/), CC0.
+
+Los paquetes de Kenney, OpenGameArt y Freesound se tomaron de https://github.com/ChrisWu132/game-sfx, que lista
+el origen de cada archivo.

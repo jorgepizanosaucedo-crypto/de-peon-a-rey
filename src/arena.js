@@ -58,8 +58,9 @@ function renderArena() {
   renderChips();
   const root = $('#view-arena'); root.textContent = '';
   root.append(h('h2', { class: 'ar-title' }, 'Jugar'), plCard(), bossCard(),
-    h('p', { class: 'section-title', style: { marginTop: '24px' } }, 'Entrena jugando'),
+    h('p', { class: 'section-title ar-more' }, 'Entrena jugando'),
     h('div', { class: 'ar-grid' }, repCard(), visCard(), retoCard()));
+  colSplit(root, 'cols-arena', [1, 2]);
   for (const [i, el] of $$('.ar-anim', root).entries()) el.style.setProperty('--i', i);
 }
 function plCard() {
@@ -144,7 +145,7 @@ function plClose() {
   Music.setDuck(1);
 }
 async function plStart(lvl, color, clock, resume) {
-  const P = S.play, root = plShell('pl-game');
+  const P = S.play, root = plShell('pl-game' + ((CLOCKS[clock] || CLOCKS[0])[0] > 0 ? ' timed' : ''));
   const g = new Chess();
   if (resume) for (const u of resume.moves.split(' ').filter(Boolean)) { if (!g.move(uciObj(u))) break; }
   const C = CLOCKS[clock] || CLOCKS[0], timed = C[0] > 0;
@@ -449,9 +450,9 @@ function visOpen(mode, black) {
   root.append(h('div', { class: 'ls-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Salir', onclick: () => { plClose(); setTab('arena'); } }, icon('i-close')),
     h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, 'Visión de tablero'), h('span', null, `Tu récord: ${best}`)))),
-  h('div', { class: 'vis-wrap' },
+  h('div', { class: 'vis-wrap' }, h('div', { class: 'vis-side' },
     h('div', { class: 'vis-opts' }, modeSeg, sideSeg),
-    h('div', { class: 'vis-hud' }, G.scoreEl, G.target), G.bar, host,
+    h('div', { class: 'vis-hud' }, G.scoreEl, G.target), G.bar), host,
     h('div', { class: 'vis-go' }, startBtn)));
   G.startBtn = startBtn;
   if (mode === 'coords') {
@@ -570,7 +571,7 @@ function repOpen() {
   for (const side of ['w', 'b']) {
     const L = list.filter(r => r.side === side); if (!L.length) continue;
     root.append(h('p', { class: 'section-title', style: { marginTop: '20px' } }, side === 'w' ? 'Con blancas' : 'Con negras'));
-    const box = h('div', { class: 'stack' });
+    const box = h('div', { class: 'stack rep-list' });
     for (const r of L) {
       const x = S.rep[r.id], due = x && !x.m && x.d <= now, lv = x ? (x.m ? 4 : x.b) : 0;
       box.append(h('button', { class: 'card rep-row' + (due ? ' due' : '') + (x && x.m ? ' mast' : ''), onclick: () => repTrain(r.id) },
@@ -593,9 +594,9 @@ async function repTrain(id) {
   root.append(h('div', { class: 'ls-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Volver', onclick: () => repOpen() }, icon('i-close')),
     h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, r.name), h('span', null, `Con ${r.side === 'w' ? 'blancas' : 'negras'}`)))),
-  h('div', { class: 'rep-wrap' },
+  h('div', { class: 'rep-wrap' }, h('div', { class: 'rep-side' },
     h('div', { class: 'k-note rep-note' }, h('div', { class: 'k-face', 'aria-hidden': 'true' }, fig.body), h('div', { class: 'speech k-say' }, h('span', { class: 'm-name' }, MASCOT.name), cap)),
-    G.prog, h('div', { class: 'ls-stage' }, host), G.acts = h('div', { class: 'ls-acts' })));
+    G.prog), h('div', { class: 'ls-stage' }, host), G.acts = h('div', { class: 'ls-acts' })));
   G.board = new Board(host); G.board.flip(r.side); G.board.setPosition(G.g.fen()); if (!reduceMotion) G.board.intro();
   G.board.onMove = (from, to, promo, dragged) => repUser(G.tok, from, to, promo, dragged);
   G.say(`Juega ${r.name.toLowerCase()} de memoria. Yo hago las jugadas del otro lado.`);

@@ -2,7 +2,7 @@
    Cada canción dice su velocidad, su volumen, qué tan brillante suena y qué toca en cada paso. Los números de las
    melodías son [paso, nota MIDI, duración en pasos]. Solo declara datos y funciones: se carga antes que app.js. */
 
-// Jugar — "Club de ajedrez": blues con swing en Fa. Contrabajo caminando, platillo, piano a contratiempo y vibráfono.
+// Jugar — "Club de ajedrez": blues con swing en Fa. Contrabajo caminando, platillo, piano a contratiempo y clarinete.
 const SWING = (() => {
   const F7 = { v: [57, 60, 63, 67], r: 41 }, B7 = { v: [56, 60, 62, 67], r: 46 }, C7 = { v: [58, 62, 64, 69], r: 36 }, Gm = { v: [58, 62, 65, 69], r: 43 }, D7 = { v: [54, 60, 63, 65], r: 38 };
   const chords = [F7, B7, F7, F7, B7, B7, F7, D7, Gm, C7, F7, C7];
@@ -20,7 +20,7 @@ const SWING = (() => {
   ];
   return { chords, walk, form: [null, m1, m2, m1], bars: 48 };
 })();
-// Analizar — "La lupa": jazz de detective en La menor. Línea que baja por semitonos, chasquidos y un vibráfono que pregunta.
+// Analizar — "La lupa": jazz de detective en La menor. Línea que baja por semitonos, golpecitos de madera y una trompeta con sordina que pregunta.
 const NOIR = (() => {
   const A = [ // Lam con la voz de en medio bajando: la, sol#, sol, fa#
     { v: [57, 60, 64, 69], b: 45 }, { v: [57, 60, 64, 68], b: 45 }, { v: [57, 60, 64, 67], b: 45 }, { v: [57, 60, 64, 66], b: 45 },
@@ -53,22 +53,23 @@ const WALTZ = (() => {
     [[0, 88, 8], [8, 91, 4]], [[0, 90, 8], [8, 87, 4]], [[0, 88, 4], [4, 84, 4], [8, 79, 4]], [[0, 81, 4], [4, 78, 4], [8, 74, 4]]];
   return { form: [[P1, m1], [P2, m2], [P3, m3], [P2, m2]], bars: 32 };
 })();
-// de cada canción: bpm, pasos por compás, compases, volumen (medido en dBFS para que ninguna salte), filtro y siseo de disco
+// de cada canción: bpm, pasos por compás, compases, volumen (medido en dBFS para que ninguna salte), filtro, siseo de disco,
+// instrumento solista y las grabaciones que hay que tener listas antes de empezar
 const SONGS = {
-  bossa: { bpm: 84, spb: 16, bars: () => SONG.bars, gain: 1, tone: 5200, vin: 0 },
-  lofi: { bpm: 72, spb: 16, bars: () => LOFI.bars, gain: 1.2, tone: 2400, vin: 0.09 },
-  duel: { bpm: 76, spb: 16, bars: () => DUEL.bars, gain: 0.92, tone: 3800, vin: 0 },
-  swing: { bpm: 126, spb: 16, bars: () => SWING.bars, gain: 1, tone: 4600, vin: 0 },
-  noir: { bpm: 92, spb: 16, bars: () => NOIR.bars, gain: 1.36, tone: 3400, vin: 0.03 },
-  vals: { bpm: 104, spb: 12, bars: () => WALTZ.bars, gain: 1.36, tone: 5600, vin: 0 },
+  bossa: { bpm: 84, spb: 16, bars: () => SONG.bars, gain: 1.19, tone: 7500, vin: 0, lead: 'flauta', band: ['piano', 'bajo', 'flauta', 'cuerdas', 'shaker', 'aro', 'bombo'] },
+  lofi: { bpm: 72, spb: 16, bars: () => LOFI.bars, gain: 1.5, tone: 3200, vin: 0.09, lead: 'marimba', band: ['piano', 'bajo', 'marimba', 'cuerdas', 'shaker', 'tarola', 'bombo'] },
+  duel: { bpm: 76, spb: 16, bars: () => DUEL.bars, gain: 1.33, tone: 6500, vin: 0, lead: 'arpa', band: ['piano', 'bajo', 'arpa', 'cuerdas', 'timbal', 'bombo'] },
+  swing: { bpm: 126, spb: 16, bars: () => SWING.bars, gain: 1.23, tone: 7000, vin: 0, lead: 'clarinete', band: ['piano', 'bajo', 'clarinete', 'ride', 'tarola'] },
+  noir: { bpm: 92, spb: 16, bars: () => NOIR.bars, gain: 1.75, tone: 5200, vin: 0.03, lead: 'sordina', band: ['piano', 'bajo', 'sordina', 'cuerdas', 'clave'] },
+  vals: { bpm: 104, spb: 12, bars: () => WALTZ.bars, gain: 1.75, tone: 8000, vin: 0, lead: 'campana', band: ['piano', 'bajo', 'campana', 'cuerdas'] },
 };
 function playSwing(M, c, k, t) {
   const sp = 60 / M.bpm / 4, bar = Math.floor(k / 16), s = k % 16, bi = bar % 12, ch = SWING.chords[bi], mel = SWING.form[Math.floor(bar / 12) % SWING.form.length];
   const r = () => 0.85 + Math.random() * 0.3, hum = () => Math.random() * 0.007, tt = t + (s % 4 === 2 ? sp * 0.62 : 0); // la corchea de atrás llega tarde: eso es el swing
   if (s % 4 === 0) M.bass(c, t + hum(), SWING.walk[bi][s / 4], sp * 3.3, 0.105 * r());
   // platillo: "ting, ting-ga, ting, ting-ga"; el contratiempo se cierra en dos y cuatro
-  if ([0, 4, 6, 8, 12, 14].includes(s)) M.noiseHit(c, tt + hum(), 'highpass', 7800, 0.8, s % 4 ? 0.05 : 0.11, (s % 8 === 4 ? 0.06 : 0.04) * r());
-  if (s === 4 || s === 12) M.noiseHit(c, t + hum(), 'bandpass', 5200, 2, 0.03, 0.06 * r());
+  if ([0, 4, 6, 8, 12, 14].includes(s)) M.hit('ride', tt + hum(), (s % 8 === 4 ? 0.13 : 0.085) * r());
+  if (s === 4 || s === 12) M.hit('tarola', t + hum(), 0.07 * r(), 1.3);
   const comp = [[6, 14], [2], [6], [2, 10]][bar % 4];
   if (comp.includes(s)) ch.v.forEach((n, i) => M.ep(c, tt + i * 0.004, n, sp * 1.3, 0.04 * r()));
   if (mel) for (const [ms, n, len] of mel[bi]) if (ms === s) M.vib(c, tt + hum(), n, len * sp * 0.8, 0.088 * r());
@@ -79,7 +80,7 @@ function playNoir(M, c, k, t) {
   // contrabajo en puntas de pie
   const steps = { 0: ch.b, 6: ch.b + (ch.f || 7), 8: ch.b + 12 > 53 ? ch.b + 3 : ch.b + 12, 14: ch.b + (ch.f || 7) };
   if (steps[s] != null) M.bass(c, tt, steps[s], sp * (s === 0 ? 4 : 1.6), (s === 0 ? 0.11 : 0.075) * r());
-  if (s === 4 || s === 12) { M.noiseHit(c, t + hum(), 'bandpass', 2300, 4, 0.045, 0.16 * r()); M.noiseHit(c, t + 0.006, 'highpass', 5000, 1, 0.02, 0.05); } // chasquido de dedos
+  if (s === 4 || s === 12) M.hit('clave', t + hum(), 0.16 * r()); // un golpecito de madera, como el segundero de un caso
   if (s === 0) M.ep(c, t, ch.v[3], sp * 14, 0.05 * r()); // la voz que baja
   if (s === 10 && bar % 2) ch.v.slice(0, 3).forEach((n, i) => M.ep(c, tt + i * 0.012, n, sp * 2.4, 0.032 * r()));
   if (s === 0 && bar % 4 === 0) M.strings(c, t, ch.v.map(n => n - 12).slice(0, 3), sp * 60, 0.007);

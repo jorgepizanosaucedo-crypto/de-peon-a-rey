@@ -323,7 +323,9 @@ def main(argv):
     site_cfg = json.load(open(os.path.join(ROOT, "config", "site.json"), encoding="utf-8"))
     support = site_cfg.get("support") or {}
     site_js = "const SITE = " + json.dumps({"support": {"url": str(support.get("url", "")), "price": str(support.get("price", "1 USD al mes"))}}, ensure_ascii=False) + ";\n"
-    app_js = site_js + "\n".join(rd(f) for f in ["lessons.js", "school.js", "duel.js", "coach.js", "train.js", "arena.js", "songs.js", "live.js", "app.js"])
+    snd = sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "assets", "sonidos")) if f.endswith(".mp3"))
+    site_js += "const SND_FILES = " + json.dumps(snd) + ";\n"
+    app_js = site_js + "\n".join(rd(f) for f in ["lessons.js", "school.js", "duel.js", "coach.js", "train.js", "arena.js", "sonidos.js", "songs.js", "live.js", "app.js"])
     tpl, sample, css = rd("app.template.html"), rd("sample.json"), rd("styles.css")
     page = (tpl.replace("{{STYLES}}", css.strip())
                .replace("{{PIECES}}", pieces_defs())
@@ -359,12 +361,13 @@ def main(argv):
             if f == "firebase-config.js" and os.path.exists(dst):
                 continue
             shutil.copy(os.path.join(base, f), dst)
-    # dibujos de la mascota que ya no están en assets/ (capas viejas): fuera del sitio, para no publicarlos
-    keep = set(os.listdir(os.path.join(ROOT, "assets", "mascota")))
-    for folder in (os.path.join(DIST, "site", "mascota"), os.path.join(docs, "mascota")):
-        for f in os.listdir(folder):
-            if f not in keep:
-                os.remove(os.path.join(folder, f))
+    # dibujos y sonidos que ya no están en assets/: fuera del sitio, para no publicarlos
+    for name in ("mascota", "sonidos"):
+        keep = set(os.listdir(os.path.join(ROOT, "assets", name)))
+        for folder in (os.path.join(DIST, "site", name), os.path.join(docs, name)):
+            for f in os.listdir(folder):
+                if f not in keep:
+                    os.remove(os.path.join(folder, f))
     print("listo: docs/index.html,", len(site) // 1024, "KB")
 
 

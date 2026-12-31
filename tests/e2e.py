@@ -7,7 +7,7 @@
 Cubren: vidas y abandono, Pase de apoyo, repaso espaciado, plan de hoy, partidas contra Karen (deshacer, pistas,
 reloj), la jefa final sin deshacer, visión de tablero, repertorio, reto entre amigos, variantes en el análisis,
 diagnóstico de todo el historial (con Chess.com simulado), logros, temas y teclado, y que no haya errores ni
-violaciones de la CSP.
+violaciones de la CSP. También los espacios de cada pantalla (espacios.js) y los sonidos.
 """
 import json
 import os
@@ -512,6 +512,49 @@ def t_pantallas(b):
         ctx.close()
 
 
+def t_espacios(b):
+    print("\n[espacios: nada encimado, pegado ni fuera de la pantalla]")
+    audit = open(os.path.join(os.path.dirname(__file__), "espacios.js"), encoding="utf-8").read()
+    london = "repList().find(r => r.name === 'Sistema Londres').id"
+    screens = [("mapa", "setTab('map')"), ("escuela", "setTab('school')"), ("jugar", "setTab('arena')"), ("analizar", "setTab('analyze')"), ("progreso", "setTab('progress')"),
+               ("lección", "schOpen('tablero')"), ("partida", "plStart(0, 'w', 0)"), ("partida con reloj", "plStart(0, 'w', 1)"), ("visión", "visOpen('coords')"), ("repertorio", "repOpen()"),
+               ("línea terminada", f"void repTrain({london}); setTimeout(() => {{ PL.errs = 1; repEnd(); }}, 900)"), ("nivel", "startLevel('mate1', 0)"), ("defensa", "startLevel('defense', 0)")]
+    board = {"lección", "partida", "partida con reloj", "visión", "nivel", "defensa"}
+    for w, hh in [(360, 640), (360, 800), (390, 844), (844, 390), (600, 960), (768, 1024), (1024, 768), (1366, 768), (1920, 945), (2560, 1300)]:
+        ctx, page = open_app(b, base_state(solved=10, achSeen=True), viewport=(w, hh), mobile=w < 900)
+        bad = []
+        for name, js in screens:
+            page.evaluate("document.querySelectorAll('.modal, .ach-pop').forEach(m => m.remove()); if (PL) plClose(); if (LS) schClose(true); if (session) leaveSession(); void 0")
+            page.evaluate("(() => { " + js + " })()"); page.wait_for_timeout(1500 if name == "línea terminada" else 1000)
+            bad += [name + ": " + x for x in page.evaluate(audit)]
+            if name in board and page.evaluate("document.documentElement.scrollHeight > innerHeight + 3"):
+                bad.append(name + ": no cabe a lo alto")
+        C(not bad, f"{w}×{hh}: {len(screens)} pantallas con aire parejo" + (" — " + "; ".join(bad[:4]) if bad else ""))
+        if w >= 1024:
+            page.evaluate("if (session) leaveSession(); setTab('arena')"); page.wait_for_timeout(500)
+            C(page.evaluate("document.querySelector('#view-arena .cols').getBoundingClientRect().width") >= min(w - 90, 1100), f"{w}×{hh}: la pestaña usa el ancho")
+        ctx.close()
+
+
+def t_sonidos(b):
+    print("\n[sonidos: grabaciones reales]")
+    ctx, page = open_app(b, base_state(settings={"platform": "chesscom", "user": "", "depth": 18, "music": True, "sound": True}))
+    page.mouse.click(5, 300)
+    poll(page, "Snd.ready(FX_BAND) && Snd.ready(FX_BIG)", 30)
+    C(True, "los efectos se cargan solos")
+    C(page.evaluate("Object.values(SONGS).every(z => z.band.every(n => Snd.files(n).every(f => SND_FILES.includes(f))))"), "cada canción tiene todos sus instrumentos")
+    page.evaluate("window.__fired = []; const f0 = Snd.fire; Snd.fire = function (f, ...a) { __fired.push(f); if (!this.buf[f]) throw new Error('falta ' + f); return f0.call(this, f, ...a); }; void 0")
+    kinds = page.evaluate("[...Sound.play.toString().matchAll(/case '(\\w+)'/g)].map(m => m[1])")
+    mute = page.evaluate("(ks => ks.filter(k => { const n = __fired.length; Sound.voiceAt = -1; Sound.play(k); return __fired.length === n; }))(%s)" % json.dumps(kinds))
+    C(len(kinds) > 40 and not mute, f"los {len(kinds)} efectos suenan con grabaciones" + (": mudos " + ", ".join(mute) if mute else ""))
+    C(page.evaluate("(() => { const a = []; for (let i = 0; i < 12; i++) { __fired.length = 0; Sound.play('move'); a.push(__fired[0]); } return a.every((x, i) => !i || x !== a[i - 1]); })()"), "dos jugadas seguidas nunca suenan idénticas")
+    C(page.evaluate("Object.keys(Snd.buf).filter(f => /^(pieza|comer|tomar|golpe|marimba|campana)/.test(f)).every(f => Snd.on0[f] < 0.06)"), "los golpes caen a tiempo, sin silencio al inicio")
+    page.evaluate("__fired.length = 0"); poll(page, "Music.playing && __fired.some(f => f.startsWith('bajo-'))", 15)
+    C(True, "la música toca con instrumentos grabados")
+    C(not errors(page), "sin errores: " + "; ".join(errors(page))[:200])
+    ctx.close()
+
+
 def t_tutorial(b):
     print("\n[tutorial con las secciones nuevas]")
     ctx, page = open_app(b, base_state())
@@ -611,7 +654,7 @@ def t_envivo(b):
     ctx.close()
 
 
-TESTS = {"lugares": t_lugares, "envivo": t_envivo, "regresion": t_regresion, "tutorial": t_tutorial, "vidas": t_vidas, "plus": t_plus, "repaso": t_repaso, "arena": t_arena, "jefa": t_jefa, "vision": t_vision, "repertorio": t_repertorio,
+TESTS = {"espacios": t_espacios, "sonidos": t_sonidos, "lugares": t_lugares, "envivo": t_envivo, "regresion": t_regresion, "tutorial": t_tutorial, "vidas": t_vidas, "plus": t_plus, "repaso": t_repaso, "arena": t_arena, "jefa": t_jefa, "vision": t_vision, "repertorio": t_repertorio,
          "reto": t_reto, "variantes": t_variantes, "diagnostico": t_diagnostico, "logros": t_logros_tema_teclado, "sw": t_sw, "pantallas": t_pantallas}
 
 if __name__ == "__main__":

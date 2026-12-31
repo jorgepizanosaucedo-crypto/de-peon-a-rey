@@ -1878,7 +1878,7 @@ input[type="text"], input[type="email"], input[type="password"], textarea, selec
 .slip-res { position: absolute; left: 8px; bottom: 12px; padding: 1px 7px 2px; font: 800 14px/1.3 var(--f-display); border: 2.5px solid; border-radius: 6px; transform: rotate(-7deg); color: #6b6384; }
 .slip.win .slip-res { color: #1f7a4c; } .slip.loss .slip-res { color: #c4433a; }
 .games.deal .game { animation: dealt .38s cubic-bezier(.3, 1.2, .5, 1) both; animation-delay: calc(var(--i) * .05s); }
-@keyframes dealt { from { transform: translate(24px, -14px) rotate(2deg); opacity: 0; } }
+@keyframes dealt { from { transform: translate(0, -18px) rotate(1deg); opacity: 0; } }
 /* ---------- análisis en vivo */
 .lv { max-width: 560px; margin: 0 auto; }
 .lv-karen { margin-bottom: 8px; }
@@ -1929,3 +1929,259 @@ html[data-place="analizar"] body::before { opacity: .4; }
 @media (max-width: 899px) { .lv-notes { padding: 10px 12px 12px; } .lv-notes #az-progress-txt { margin: 3px 0 6px; } .lv-sheet { height: 84px; } .lv-stage { margin-bottom: 12px; } }
 .pl-clock { background: var(--surface); border: 2.5px solid var(--k-ink); border-radius: var(--wob-s); }
 .pl-clock.run { border-color: var(--k-ink); box-shadow: 0 3px 0 var(--hard); }
+
+/* =====================================================================================================================
+   v2.12 — espacios: aire parejo en todos los tamaños y un acomodo propio para computadoras y tabletas
+   ===================================================================================================================== */
+/* ---------- la barra de arriba llega de lado a lado, no solo hasta donde termina el contenido */
+.topbar { background: none; border-bottom: 0; border-image: linear-gradient(var(--bg) calc(100% - 2.5px), var(--k-ink) 0) fill 0 / 0 / 0 100vmax; }
+.chip { height: 34px; }
+.chip-btn { position: relative; }
+.chip-btn::after { content: ""; position: absolute; inset: -8px -3px; } /* el dedo atina aunque el chip sea bajito */
+.seg button { min-height: 38px; }
+.col > :last-child { margin-bottom: 0; }
+.cols > .col + .col { margin-top: 26px; }
+.ar-more { margin-top: 26px; }
+.kbd-hint, .touch-hint { --x: 0; }
+@media (max-width: 959px), (pointer: coarse) { .cmp .kbd-hint { display: none; } }
+@media (hover: hover) and (pointer: fine) { .cmp .touch-hint { display: none; } }
+/* sin barra de pestañas, los avisos bajan hasta la orilla: ahí no tapan los botones */
+body.in-play, body.in-lesson { --tabbar: 0px; }
+.status { margin-top: 28px; }
+@media (max-width: 340px) { .tab { font-size: 11px; } .wk-card { gap: 10px; } .wk-ring-box { width: 80px; height: 80px; } .wk-card .seg button { padding-inline: 6px; } }
+/* ---------- el marco del tablero mide 7 px por fuera: lo que va arriba o abajo empieza después */
+.rep-side { margin-bottom: 18px; }
+.rep-note { margin-bottom: 14px; }
+.rep-prog { height: 10px; border: 2px solid var(--k-ink); background: var(--surface); margin: 0; }
+.rep-wrap .ls-acts { padding-top: 20px; }
+.rep-wrap .ls-acts:empty { padding: 0; }
+.vis-side { margin-bottom: 18px; }
+.vis-bar { margin: 0; }
+.vis-go { margin-top: 20px; }
+.vis-target { padding-left: 8px; }
+.ls-grid { gap: 14px; }
+.ls-acts { padding-top: 6px; }
+.du-mat { margin-top: 12px; }
+.pl-clock { margin: 0 0 14px; }
+.board-wrap + .pl-clock, .ls-board + .pl-clock { margin: 14px 0 0; }
+/* franjas de jugadores del análisis: despegadas del marco y de los botones, y las piezas capturadas sin encimarse */
+.az-pl { padding: 2px 0 13px 26px; }
+.az-pl.me { padding: 14px 0 4px 26px; }
+.az-cap-pc { width: 18px; height: 18px; margin-right: -4px; }
+.az-pl .cap { margin-left: 6px; margin-right: 4px; }
+.navrow { margin-top: 12px; gap: 10px; }
+.az-var-tip { margin-top: 14px; }
+.sc-lad { width: 34px; height: 34px; }
+.sc-ladder { gap: 8px; }
+.pl-lvls { gap: 10px 8px; }
+.pl-opts { gap: 16px 22px; }
+.kpi, .acc-row, .dg-kpi, .stat-grid, .ar-grid { gap: 12px; }
+.avatar-btn { overflow: visible; }
+/* los avisos de logro bajan desde arriba: abajo tapaban los botones */
+.ach-pop, body.in-play .ach-pop, body.in-lesson .ach-pop { bottom: auto; top: calc(66px + env(safe-area-inset-top, 0px)); border: 2.5px solid var(--k-ink); border-radius: var(--wob); }
+.ach-pop.out { transform: translate(-50%, -30px); }
+@keyframes achin { from { transform: translate(-50%, -60px) scale(.9); opacity: 0; } }
+
+/* ---------- partida en teléfono: Karen un poco más chica para que quepan los relojes y los botones */
+@media (max-width: 899px) and (orientation: portrait) {
+  .pl-game .ls-grid { gap: 10px; } .pl-game .ls-karen { min-height: 124px; } .pl-game .ls-karen .kf { width: 74px; height: 121px; }
+  .pl-game .ls-say { margin-bottom: 8px; padding: 13px 14px 10px; }
+  .pl-game .pl-clock { padding-block: 3px; margin-bottom: 12px; } .pl-game .board-wrap + .pl-clock, .pl-game .ls-board + .pl-clock { margin: 13px 0 0; }
+  .pl-game .du-mat { margin-top: 10px; min-height: 18px; } .pl-game .ls-info { margin-top: 2px; }
+  .pl-game .ls-grid { --ls-rest: 340px; } .pl-game.timed .ls-grid { --ls-rest: 444px; }
+}
+@media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) {
+  .pl-game .ls-karen { min-height: 98px; } .pl-game .ls-karen .kf { width: 56px; height: 92px; }
+  .pl-game .ls-info { display: none; } .pl-game .ls-acts > .btn { min-height: 46px; }
+  .pl-game.timed .du-mat { display: none; }
+  .ls-stage .board-wrap { width: min(100%, max(200px, calc(100svh - var(--ls-rest)))); }
+  .vis-board .board-wrap { width: min(100%, max(200px, calc(100svh - 348px))); }
+  .rep-wrap .ls-stage .board-wrap { width: min(100%, max(200px, calc(100svh - 306px))); }
+  .status { margin-top: 20px; }
+  .pl-game .ls-grid { --ls-rest: 276px; } .pl-game.timed .ls-grid { --ls-rest: 372px; }
+}
+/* ---------- teléfono acostado: el tablero siempre completo, con los controles a un lado */
+@media (orientation: landscape) and (max-height: 600px) {
+  .ls-head { padding-bottom: 12px; }
+  .ls-info { display: none; }
+  .ls-grid { --ls-rest: 78px; } .pl-game .ls-grid { --ls-rest: 104px; }
+  .pl-game.timed .ls-grid { --ls-rest: 158px; } .pl-game.timed .du-mat { display: none; }
+  .pl-game .pl-clock { margin: 0 0 11px; padding: 1px 10px; } .pl-game .board-wrap + .pl-clock, .pl-game .ls-board + .pl-clock { margin: 11px 0 0; }
+  .rep-wrap, .vis-wrap { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "side stage" "acts stage"; grid-template-rows: auto 1fr; gap: 12px 22px; }
+  .rep-side, .vis-side { grid-area: side; margin: 0; } .rep-wrap .ls-acts { padding: 0; align-content: start; }
+  .rep-wrap .ls-stage, .vis-board { grid-area: stage; width: max(200px, calc(100svh - 78px)); }
+  .rep-wrap .ls-stage .board-wrap, .vis-board .board-wrap { width: 100%; }
+  .vis-go { grid-area: acts; margin: 0; } .vis-go .btn { width: 100%; }
+  .vis-opts { justify-content: flex-start; } .vis-color .vis-sq { width: 120px; height: 120px; }
+}
+/* ---------- tabletas (y ventanas medianas) */
+@media (min-width: 700px) and (min-height: 601px) {
+  .app { max-width: 700px; }
+  .ls-head, .ls-grid, .ls-result, .srch, .lv { max-width: 640px; margin-inline: auto; }
+  .ls-stage .board-wrap, #view-play .board-wrap { max-width: 640px; }
+  .rep-list, .games { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+}
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 900px) {
+  .ls-stage .board-wrap { width: min(100%, 640px, calc(100svh - var(--ls-rest))); }
+  .vis-wrap, .rep-wrap { max-width: 600px; }
+  .ls-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .pl-game .ls-grid { --ls-rest: 350px; } .pl-game.timed .ls-grid { --ls-rest: 452px; }
+  .vis-board .board-wrap, .rep-wrap .ls-stage .board-wrap { width: 100%; max-width: 600px; }
+  #view-play .board-wrap { width: min(100%, 600px, calc(100svh - 330px)); }
+}
+
+/* ---------- computadora: cada pestaña usa el ancho */
+@media (min-width: 1024px) and (min-height: 601px) {
+  :root { --tabbar: 0px; }
+  .app, .app.wide { --padL: 28px; --padR: 28px; max-width: 1240px; padding-bottom: 48px; }
+  /* las pestañas suben a la barra, en medio */
+  .topbar { height: 68px; padding-block: 0; }
+  .brand { font-size: 21px; }
+  .brand-mark { width: 36px; height: 36px; border-radius: 11px; } .brand-mark svg { width: 24px; height: 24px; }
+  .chip { height: 36px; font-size: 15px; }
+  .tabbar { top: 0; bottom: auto; left: 50%; right: auto; width: 590px; transform: translateX(-50%); background: none; border: 0; padding: 0; }
+  .tabbar-inner { max-width: none; height: 66px; }
+  .tab { flex-direction: row; gap: 7px; font-size: 15px; }
+  .tab svg { width: 21px; height: 21px; }
+  .tab-ind { top: 11px; bottom: 11px; }
+  .tab-ind::before { inset: 0 2px; background: var(--surface); }
+  @media (hover: hover) { .tab:hover { color: var(--ink); } }
+  .view { padding-top: 26px; }
+  #view-arena { padding-top: 26px; }
+  .streak-pop, .upd-bar { top: 80px; } .ach-pop, body.in-play .ach-pop, body.in-lesson .ach-pop { top: 82px; }
+  #view-arena > h2, #view-progress > h2, #view-analyze > h2 { font-size: 36px !important; margin-bottom: 18px !important; }
+  .card { padding: 20px; }
+  .cols { display: grid; gap: 0 32px; align-items: start; }
+  .cols > .col { min-width: 0; }
+  .cols > .col + .col { margin-top: 0; }
+  .col.stick { position: sticky; }
+  /* Mapa: tu día a la izquierda, los mundos a la derecha */
+  .cols-map { grid-template-columns: 392px minmax(0, 1fr); }
+  .cols-map .daily { margin-bottom: 18px; } .cols-map .inf-card { margin: 0 0 22px; } .cols-map .train { margin-bottom: 0; }
+  .cols-map .c0 .pl-task { padding-block: 8px; }
+  .world { margin-bottom: 40px; }
+  .world-banner { padding: 22px 26px 0; } .world-banner h2 { font-size: 38px; } .wb-bar { margin-inline: -26px; } .world-banner p { max-width: 52ch; font-size: 16px; }
+  .wb-piece { width: 176px; height: 176px; }
+  .trail { margin-top: 24px; }
+  /* Escuela: Karen y tu título a la izquierda, los bloques en dos columnas */
+  .cols-school { grid-template-columns: 392px minmax(0, 1fr); }
+  .cols-school .sc-hero { margin: 0; }
+  .cols-school .sc-sec:first-child { margin-top: 0; }
+  .sb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 24px; }
+  .sb-grid .sb { margin: 0; }
+  .sc-sec p { max-width: 70ch; }
+  /* Jugar: la partida a la izquierda; la jefa final y los juegos cortos a la derecha */
+  .cols-arena { grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); grid-template-rows: 1fr; align-items: stretch; }
+  .cols-arena .pl-card { height: 100%; margin: 0; padding: 28px; display: flex; flex-direction: column; }
+  .cols-arena .pl-card > .stack:last-child { margin-top: auto !important; padding-top: 24px; }
+  .cols-arena .pl-top { gap: 20px; margin-bottom: 8px; } .cols-arena .pl-top .k-face { width: 104px; height: 104px; } .cols-arena .pl-top h3 { font-size: 28px; } .cols-arena .pl-top p { font-size: 16px; }
+  .cols-arena .pl-lv { padding: 14px 0 11px; } .cols-arena .pl-lv .pl-lv-pc { width: 38px; height: 38px; } .cols-arena .pl-lv-n { font-size: 16px; } .cols-arena .pl-lv small { font-size: 13px; }
+  .cols-arena .pl-opts { margin-top: 22px; gap: 18px 36px; } .cols-arena .pl-opts .seg button { padding: 10px 16px; font-size: 15px; }
+  .cols-arena .btn.big { min-height: 60px; font-size: 19px; }
+  .cols-arena .ar-grid { grid-template-columns: 1fr; }
+  .cols-arena .ar-grid > :last-child { grid-column: auto; }
+  .cols-arena .ar-mini { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 14px 18px; }
+  .cols-arena .ar-ic { grid-row: 1 / 3; margin: 0; width: 48px; height: 48px; }
+  .cols-arena .ar-mini strong { align-self: end; font-size: 18px; } .cols-arena .ar-mini small { align-self: start; font-size: 14px; }
+  .ar-badge { top: 50%; margin-top: -11px; right: 16px; }
+  .cols-arena .ar-more { margin-top: 26px; }
+  /* Analizar: tu usuario y el PGN a la izquierda; el diagnóstico, la profundidad y el historial a la derecha */
+  .cols-az { grid-template-columns: 1fr 1fr; gap: 26px 32px; }
+  .cols-az .c0 { grid-area: 1 / 1; } .cols-az .c1 { grid-area: 1 / 2; } .cols-az .c2 { grid-area: 2 / 1; } .cols-az .c3 { grid-area: 2 / 2; }
+  .cols-az .c2 > .section-title, .cols-az .c3 > .section-title:first-child { margin-top: 0 !important; }
+  .cols-az .c1 > .diag-card { margin: 0; }
+  .cols-az .games { grid-template-columns: 1fr; }
+  #view-analyze > p.muted { max-width: 74ch; }
+  #view-analyze[data-v="mine"] > *, #view-analyze[data-v="diag-run"] > *, #view-analyze[data-v="search"] > * { max-width: 760px; margin-inline: auto; }
+  .cols-dg .c0 { columns: 2; column-gap: 32px; grid-column: 1 / -1; margin-top: 8px; } .cols-dg .c1 { margin-top: 20px; grid-column: 1 / -1; }
+  .cols-dg .c0 > * { break-inside: avoid; } .cols-dg .c0 > .section-title { break-after: avoid; } .cols-dg .c0 > .section-title:first-child { margin-top: 0 !important; }
+  .cols-dg .c0 .games { grid-template-columns: 1fr; } .cols-dg .c0 > .stack, .cols-dg .c0 > .games { display: block; break-inside: auto; } .cols-dg .c0 > .stack > *, .cols-dg .c0 > .games > * { break-inside: avoid; margin-bottom: 14px; }
+  /* Progreso: quién eres, cómo vas y lo que has ganado */
+  .cols-prog { grid-template-columns: 1fr 1fr; gap: 28px 32px; }
+  .cols-prog .c1 > .inf-prog { margin-top: 0; }
+  .cols-prog > .c3, .cols-prog > .c5 { grid-column: 1 / -1; } .cols-prog > .col > .section-title:first-child { margin-top: 0 !important; }
+  .cols-prog .confirm { margin-top: 0 !important; }
+  .cols-prog .ach-grid { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 18px 8px; }
+  .cols-prog .credits { max-width: 90ch; }
+
+  /* ---------- con tablero: lección, partida, repertorio, visión y duelo comparten acomodo, centrado en la pantalla */
+  body.in-lesson .app { max-width: 1240px; padding-bottom: 20px; }
+  #view-lesson, #view-game, #view-duel { min-height: calc(100svh - 24px); }
+  #view-lesson:not([hidden]), #view-game:not([hidden]), #view-duel.du-game:not([hidden]) { display: flex; flex-direction: column; justify-content: safe center; }
+  .ls-head, .ls-grid, .ls-result { width: 100%; max-width: none; }
+  .ls-head { padding-bottom: 20px; }
+  .ls-head .icon-btn { width: 48px; height: 48px; }
+  .ls-tl h2, #view-duel .ls-tl h2 { font-size: 30px; } .ls-tl span { font-size: 16px; }
+  .ls-grid { --ls-rest: 160px; column-gap: 48px; row-gap: 18px; grid-template-rows: auto 1fr; }
+  .ls-stage { width: min(720px, 56vw, max(320px, calc(100svh - var(--ls-rest)))); }
+  .ls-stage .board-wrap { max-width: none; }
+  .ls-karen .kf { width: 160px; height: 421px; }
+  .ls-say { font-size: 18px; padding: 20px 20px 16px; }
+  .ls-acts > .btn { min-height: 54px; font-size: 17px; }
+  .ls-opt { min-height: 54px; font-size: 17px; }
+  body .pl-game .ls-grid { --ls-rest: 196px; } body .pl-game.timed .ls-grid { --ls-rest: 320px; }
+  .pl-game .ls-acts > .btn { min-height: 54px; font-size: 16px; }
+  #view-duel.du-game .ls-grid { --ls-rest: 190px; }
+  .pl-clock { padding: 8px 16px; } .pl-clock b { font-size: 24px; }
+  .rep-wrap, .vis-wrap { max-width: none; width: 100%; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "side stage" "acts stage"; grid-template-rows: auto 1fr; gap: 24px 48px; }
+  .rep-side, .vis-side { grid-area: side; margin: 0; }
+  .rep-wrap .ls-stage, .vis-board { grid-area: stage; width: min(720px, 56vw, max(320px, calc(100svh - 160px))); }
+  .rep-wrap .ls-stage .board-wrap, .vis-board .board-wrap { width: 100%; max-width: none; }
+  .rep-wrap .ls-acts { padding: 0; align-content: start; } .vis-go { grid-area: acts; margin: 0; } .vis-go .btn { width: 100%; min-height: 60px; font-size: 19px; }
+  .rep-note { max-width: none; margin-bottom: 24px; gap: 16px; } .rep-note .k-face { width: 104px; height: 104px; } .rep-note .k-say { font-size: 18px; padding: 20px 20px 16px; min-height: 116px; }
+  .rep-prog, .vis-bar { height: 14px; }
+  .vis-opts { flex-direction: column; align-items: flex-start; gap: 14px; margin: 0 0 32px; } .vis-opts .seg button { padding: 10px 18px; font-size: 15px; }
+  .vis-hud { align-items: flex-end; margin-bottom: 16px; } .vis-score span { font-size: 15px; margin-bottom: 4px; } .vis-score b { font-size: 52px; }
+  .vis-target { font-size: 20px; } .vis-target.big { font-size: 120px; }
+  .vis-board.vis-color { display: flex; justify-content: center; } .vis-color .vis-sq { width: 320px; height: 320px; border-radius: 34px; }
+  /* resultados: una hoja en medio de la mesa */
+  .ls-result, #view-play > .result { width: min(620px, 100%); margin-inline: auto; padding: 24px 32px 28px; background: var(--surface); border: 2.5px solid var(--k-ink); border-radius: var(--wob); box-shadow: 6px 7px 0 var(--hard); }
+  .ls-result .ls-karen.solo { max-width: none; }
+  /* repertorio: la lista en tres columnas */
+  #view-game.rep { display: block; }
+  .rep-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rep .coach-note, .rep > .k-note { max-width: 760px; margin-inline: 0; }
+
+  /* antesala del duelo: Karen a la izquierda, la escalera a la derecha */
+  #view-duel.du-lobby:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto; gap: 8px 48px; align-content: center; align-items: center; }
+  .du-lobby .ls-head { grid-column: 1 / -1; } .du-lobby .ls-head, .du-lobby .du-hero, .du-lobby .du-card { max-width: none; width: 100%; margin: 0; }
+  .du-lobby .du-card { padding: 26px; gap: 14px; }
+
+  /* ---------- puzzles */
+  body.in-play .app { max-width: 1240px; }
+  #view-play { min-height: calc(100svh - 124px); grid-template-columns: auto minmax(300px, 420px); column-gap: 48px; align-content: center; }
+  #view-play .board-wrap { width: min(720px, 56vw, max(340px, calc(100svh - 146px))); max-width: none; }
+  #view-play .play-head .t h2 { font-size: 34px; } #view-play .status { margin-top: 18px; } #view-play .status .msg strong { font-size: 27px; } #view-play .status .msg span { font-size: 17px; }
+  #view-play .pips { margin-bottom: 8px; } #view-play .play-actions { margin-top: 26px; } #view-play .play-actions .btn { min-height: 54px; font-size: 17px; }
+  #view-play > .result { align-self: center; }
+
+  /* ---------- análisis: un tablero más grande cuando cabe */
+  .az-grid { column-gap: 44px; grid-template-columns: minmax(0, min(620px, 50vw, max(340px, calc(100svh - 316px)))) minmax(0, 1fr); }
+  .az-left { top: 84px; } .az-coach { top: 68px; }
+  .az-left .board-wrap { max-width: none; }
+  .app.live { max-width: 1240px; }
+  .app.live .lv { max-width: none; grid-template-columns: auto minmax(360px, 1fr); gap: 0 44px; }
+  .app.live .lv-bh { width: min(680px, 50vw, max(340px, calc(100svh - 190px))); } .lv-bh .board-wrap { max-width: none; }
+  .app.live .lv-sheet { height: max(112px, calc(100svh - 500px)); } .app.live .lv-karen .dg-fig { width: 150px; }
+  .modal-card { width: min(460px, 100%); padding: 30px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) and (min-height: 601px) {
+  .brand > span:not(.brand-mark) { display: none; }
+  .tabbar { left: 78px; width: 540px; transform: none; }
+  .cols-map, .cols-school { grid-template-columns: 350px minmax(0, 1fr); gap: 0 28px; }
+}
+/* pantallas grandes: tres columnas donde hay qué poner */
+@media (min-width: 1440px) and (min-height: 601px) {
+  .app, .app.wide, .app.live, body.in-play .app, body.in-lesson .app { max-width: 1360px; }
+  .cols-map, .cols-school { grid-template-columns: 420px minmax(0, 1fr); gap: 0 44px; }
+  .cols-prog { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
+  .cols-prog > .c0 { grid-area: 1 / 1 / 3 / 2; } .cols-prog > .c1 { grid-area: 1 / 2 / 3 / 3; } .cols-prog > .c2 { grid-area: 1 / 3; } .cols-prog > .c4 { grid-area: 2 / 3; }
+  .cols-prog .ach-grid { grid-template-columns: repeat(10, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 600px) { .pips.inf { gap: 8px; } .pips.inf .pip { width: 20px; } .inf-count, .streak { min-width: 40px; } }
+/* jugando en horizontal, el aviso de logro va abajo del lado de los controles: nunca sobre el tablero */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 600px) {
+  body.in-lesson .ach-pop, body.in-play .ach-pop { top: auto; bottom: 16px; width: 330px; left: 185px; }
+  body.in-play .ach-pop { left: auto; right: 16px; transform: none; animation: none; }
+  .app.live .lv-stage { align-self: start; }
+}

@@ -1024,6 +1024,7 @@ function renderDiag(root) {
   h('div', { class: 'dg-wld', role: 'img', 'aria-label': `${st.w} ganadas, ${st.l} perdidas y ${st.d} tablas` },
     h('div', { class: 'dg-wld-bar' }, [['w', st.w], ['l', st.l], ['d', st.d]].filter(x => x[1]).map(([k, n]) => h('i', { class: k, style: { flexGrow: n } }))),
     h('div', { class: 'dg-wld-t' }, h('span', { class: 'w' }, `${st.w} ${st.w === 1 ? 'ganada' : 'ganadas'}`), h('span', { class: 'l' }, `${st.l} ${st.l === 1 ? 'perdida' : 'perdidas'}`), h('span', { class: 'd' }, `${st.d} tablas`))));
+  const cut = root.children.length;
   // antes y ahora
   const R = dgStatsRecent(G);
   if (R.n >= 8 && st.n >= R.n + 10) {
@@ -1124,13 +1125,14 @@ function renderDiag(root) {
     const more = h('button', { class: 'btn small', style: { marginTop: '10px' }, onclick: () => { all.slice(10).forEach(g => gl.append(dgGameRow(g))); more.remove(); } }, `Ver las ${all.length}`);
     root.append(more);
   }
-  const busy = dgRunning();
+  const busy = dgRunning(), cutEnd = root.children.length;
   root.append(h('div', { class: 'row', style: { marginTop: '16px' } },
     h('button', { class: 'btn primary', disabled: busy ? true : null, onclick: () => dgStart(D.user, D.platform, 'new') }, `Diagnosticar nuevas desde el ${dgDate(D.newest)}`),
     !D.full ? h('button', { class: 'btn', disabled: busy ? true : null, onclick: () => dgStart(D.user, D.platform, 'all') }, 'Seguir con las más viejas') : null,
     h('button', { class: 'btn danger-btn', onclick: () => schModal('¿Borrar el diagnóstico?', 'Se borra el resumen de tus partidas. Tus errores para practicar se quedan.', [
       ['Borrar', () => { if (DG) { DG.tok = null; dgWake(false); } DG = null; S.diag = null; save(); AZ.view = 'home'; renderAnalyze(); }, 'danger-btn'], ['Cancelar', null, 'primary']]) }, 'Borrar diagnóstico')),
   h('p', { class: 'credits' }, `Revisado con ${engine.name || 'Stockfish'} a profundidad ${DG_DEPTH}. Los errores de tus partidas de los últimos ${DG_MINE_DAYS} días también quedan en tu práctica.`));
+  colSplit(root, 'cols-dg', [cut, cutEnd]);
 }
 // tarjeta del diagnóstico en el inicio del Analizador
 function diagCard(userInput) {
