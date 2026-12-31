@@ -12,6 +12,8 @@
     <symbol id="i-heart-o" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 19.6s-6.6-4.1-8.5-8.3C2.3 8.6 4 5.6 6.8 5.3c1.8-.2 3.4.9 5.2 3.2 1.8-2.3 3.4-3.4 5.2-3.2 2.8.3 4.5 3.3 3.3 6C18.6 15.5 12 19.6 12 19.6z"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="M3.5 11.5L12 4l8.5 7.5M6 9.8V20h12V9.8M10 20v-5.5h4V20"/></symbol>
+    <symbol id="i-view" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="M3 5h18v14H3zM8.500 5v14M15.500 5v14"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
     <symbol id="i-scan" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 17l5-6 4 3 5-8 4 5M3 21h18"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M5 20V11M10 20V5M15 20v-6M20 20V8"/></symbol>
@@ -47,7 +49,8 @@
   </header>
 
   <main>
-    <section class="view" id="view-map" data-view="map"></section>
+    <section class="view" id="view-home" data-view="home"></section>
+    <section class="view" id="view-map" data-view="map" hidden></section>
     <section class="view" id="view-school" data-view="school" hidden></section>
     <section class="view" id="view-lesson" data-view="lesson" hidden></section>
     <section class="view" id="view-arena" data-view="arena" hidden></section>
@@ -62,11 +65,11 @@
 <nav class="tabbar" id="tabbar" aria-label="Secciones">
   <div class="tabbar-inner" role="tablist">
     <span class="tab-ind" aria-hidden="true"></span>
-    <button class="tab" role="tab" data-tab="map" aria-selected="true"><svg aria-hidden="true"><use href="#i-map"/></svg>Mapa</button>
+    <button class="tab" role="tab" data-tab="home" aria-selected="true"><svg aria-hidden="true"><use href="#i-home"/></svg>Inicio</button>
+    <button class="tab" role="tab" data-tab="map" aria-selected="false"><svg aria-hidden="true"><use href="#i-map"/></svg>Mapa</button>
     <button class="tab" role="tab" data-tab="school" aria-selected="false"><svg aria-hidden="true"><use href="#i-book"/></svg>Escuela</button>
     <button class="tab" role="tab" data-tab="arena" aria-selected="false"><svg aria-hidden="true"><use href="#i-knight"/></svg>Jugar</button>
     <button class="tab" role="tab" data-tab="analyze" aria-selected="false"><svg aria-hidden="true"><use href="#i-scan"/></svg>Analizar</button>
-    <button class="tab" role="tab" data-tab="progress" aria-selected="false"><svg aria-hidden="true"><use href="#i-chart"/></svg>Progreso</button>
   </div>
 </nav>
 

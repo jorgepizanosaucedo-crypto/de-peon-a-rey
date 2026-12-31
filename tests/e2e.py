@@ -170,7 +170,7 @@ def t_repaso(b):
     page.evaluate("planToday().t.forEach(x => planMark(x.k))")
     page.wait_for_timeout(1700)
     C(page.evaluate("S.plan.all === true && S.cnt.plans === 1"), "completar todas las tareas cuenta un plan completo")
-    page.evaluate("setTab('map')"); page.wait_for_timeout(400)
+    page.evaluate("setTab('home')"); page.wait_for_timeout(400)
     C(page.is_visible(".plan.all"), "la tarjeta del plan se ve completa")
     # meta semanal
     page.evaluate("S.week = null; weekState().goal = 25; weekAdd(25)")
@@ -498,7 +498,7 @@ def t_pantallas(b):
     for w, hh in sizes:
         ctx, page = open_app(b, base_state(solved=10), viewport=(w, hh), dark=(w == 360 and hh == 800), mobile=w < 900)
         bad = []
-        for name, js in [("mapa", "setTab('map')"), ("jugar", "setTab('arena')"), ("progreso", "setTab('progress')"),
+        for name, js in [("inicio", "setTab('home')"), ("mapa", "setTab('map')"), ("jugar", "setTab('arena')"), ("progreso", "setTab('progress')"),
                          ("partida", "plStart(0, 'w', 1)"), ("visión", "visOpen('coords')"), ("repertorio", "repOpen()"),
                          ("apoyo", "setTab('map'); openSupport()"), ("sin vidas", "document.querySelectorAll('.modal').forEach(m => m.remove()); noLivesModal()")]:
             page.evaluate(js); page.wait_for_timeout(700)
@@ -516,11 +516,11 @@ def t_espacios(b):
     print("\n[espacios: nada encimado, pegado ni fuera de la pantalla]")
     audit = open(os.path.join(os.path.dirname(__file__), "espacios.js"), encoding="utf-8").read()
     london = "repList().find(r => r.name === 'Sistema Londres').id"
-    screens = [("mapa", "setTab('map')"), ("escuela", "setTab('school')"), ("jugar", "setTab('arena')"), ("analizar", "setTab('analyze')"), ("progreso", "setTab('progress')"),
+    screens = [("inicio", "setTab('home')"), ("mapa", "setTab('map')"), ("escuela", "setTab('school')"), ("jugar", "setTab('arena')"), ("analizar", "setTab('analyze')"), ("progreso", "setTab('progress')"),
                ("lección", "schOpen('tablero')"), ("partida", "plStart(0, 'w', 0)"), ("partida con reloj", "plStart(0, 'w', 1)"), ("visión", "visOpen('coords')"), ("repertorio", "repOpen()"),
                ("línea terminada", f"void repTrain({london}); setTimeout(() => {{ PL.errs = 1; repEnd(); }}, 900)"), ("nivel", "startLevel('mate1', 0)"), ("defensa", "startLevel('defense', 0)")]
     board = {"lección", "partida", "partida con reloj", "visión", "nivel", "defensa"}
-    for w, hh in [(360, 640), (360, 800), (390, 844), (844, 390), (600, 960), (768, 1024), (1024, 768), (1366, 768), (1920, 945), (2560, 1300)]:
+    for w, hh in [(360, 640), (360, 800), (390, 844), (844, 390), (600, 960), (768, 1024), (1024, 768), (1280, 585), (1366, 625), (1536, 730), (1920, 945), (2560, 1300)]:
         ctx, page = open_app(b, base_state(solved=10, achSeen=True), viewport=(w, hh), mobile=w < 900)
         bad = []
         for name, js in screens:
@@ -544,8 +544,8 @@ def t_sonidos(b):
     C(True, "los efectos se cargan solos")
     C(page.evaluate("Object.values(SONGS).every(z => z.band.every(n => Snd.files(n).every(f => SND_FILES.includes(f))))"), "cada canción tiene todos sus instrumentos")
     page.evaluate("window.__fired = []; const f0 = Snd.fire; Snd.fire = function (f, ...a) { __fired.push(f); if (!this.buf[f]) throw new Error('falta ' + f); return f0.call(this, f, ...a); }; void 0")
-    kinds = page.evaluate("[...Sound.play.toString().matchAll(/case '(\\w+)'/g)].map(m => m[1])")
-    mute = page.evaluate("(ks => ks.filter(k => { const n = __fired.length; Sound.voiceAt = -1; Sound.play(k); return __fired.length === n; }))(%s)" % json.dumps(kinds))
+    kinds = page.evaluate("[...Sound.play.toString().matchAll(/case '(\\w+)'/g)].map(m => m[1]).filter(k => k !== 'voice')")
+    mute = page.evaluate("(ks => ks.filter(k => { const n = __fired.length; Sound.play(k); return __fired.length === n; }))(%s)" % json.dumps(kinds))
     C(len(kinds) > 40 and not mute, f"los {len(kinds)} efectos suenan con grabaciones" + (": mudos " + ", ".join(mute) if mute else ""))
     C(page.evaluate("(() => { const a = []; for (let i = 0; i < 12; i++) { __fired.length = 0; Sound.play('move'); a.push(__fired[0]); } return a.every((x, i) => !i || x !== a[i - 1]); })()"), "dos jugadas seguidas nunca suenan idénticas")
     C(page.evaluate("Object.keys(Snd.buf).filter(f => /^(pieza|comer|tomar|golpe|marimba|campana)/.test(f)).every(f => Snd.on0[f] < 0.06)"), "los golpes caen a tiempo, sin silencio al inicio")
@@ -565,6 +565,7 @@ def t_tutorial(b):
             break
         titles.append(page.evaluate("tour.steps[tour.i].title"))
         page.evaluate("tourNext()"); page.wait_for_timeout(450)
+    C("El mapa" in titles and "Tu progreso" in titles, "el tutorial presenta el Mapa y el progreso")
     C("Tu plan de hoy" in titles and "Juega contra mí" in titles, "el tutorial presenta el plan de hoy y la pestaña Jugar")
     C(not errors(page), "sin errores")
     ctx.close()
@@ -601,20 +602,94 @@ def t_regresion(b):
     ctx.close()
 
 
+def t_inicio(b):
+    print("\n[Inicio y Mapa, cada uno en su pestaña]")
+    for w, hh in [(390, 844), (1366, 650)]:
+        ctx, page = open_app(b, base_state(solved=10, achSeen=True), viewport=(w, hh), mobile=w < 900)
+        C(page.is_visible("#view-home .plan") and page.is_visible("#view-home .go-card") and not page.is_visible("#view-map"), f"{w}×{hh}: la app abre en Inicio")
+        C(page.evaluate("$$('.tab').map(t => t.dataset.tab).join()") == "home,map,school,arena,analyze", "cinco pestañas, con Inicio primero")
+        page.click(".home-prog .btn"); page.wait_for_timeout(500)
+        C(page.is_visible("#view-progress") and page.get_attribute('.tab[data-tab="home"]', "aria-selected") == "true", "el progreso se abre desde Inicio")
+        page.click(".prog-head .icon-btn"); page.wait_for_timeout(400)
+        C(page.is_visible("#view-home"), "y regresa a Inicio")
+        page.evaluate("for (let i = 0; i < 14; i++) S.levels['mate1-' + i] = 3; void 0")
+        page.click('.tab[data-tab="map"]'); page.wait_for_timeout(500)
+        C(page.evaluate("(() => { const n = document.querySelector('.node.current'); if (!n) return false; const r = n.getBoundingClientRect(); return r.top > 60 && r.bottom < innerHeight; })()"), "el mapa se abre en tu nivel")
+        page.click(".mi >> nth=3"); page.wait_for_timeout(2500)
+        C(page.evaluate("(() => { const r = document.querySelectorAll('#view-map [id^=\"world-\"]')[3].getBoundingClientRect(); return r.top > -5 && r.top < innerHeight * 0.6; })()"), "tocar un mundo lleva a ese mundo")
+        page.evaluate("startLevel('mate1', 0)"); page.wait_for_timeout(700)
+        page.evaluate("exitSession()"); page.wait_for_timeout(400)
+        C(page.is_visible("#view-map"), "al salir de un nivel se regresa al mapa")
+        page.evaluate("setTab('home'); startDaily()"); page.wait_for_timeout(700)
+        page.evaluate("exitSession()"); page.wait_for_timeout(400)
+        C(page.is_visible("#view-home"), "al salir del reto diario se regresa a Inicio")
+        C(not errors(page), "sin errores: " + "; ".join(errors(page))[:200])
+        ctx.close()
+
+
+def t_vista(b):
+    print("\n[Vista: cada quien acomoda su pantalla]")
+    audit = open(os.path.join(os.path.dirname(__file__), "espacios.js"), encoding="utf-8").read()
+    ctx, page = open_app(b, base_state(solved=10, achSeen=True), viewport=(1366, 650))
+    page.evaluate("plStart(0, 'w', 0)"); page.wait_for_timeout(900)
+    box = "(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return [r('#view-game .ls-karen').left, r('#view-game .ls-stage').left, r('#view-game .ls-acts').left, r('#view-game .ls-stage').width]; })()"
+    k, s, a, wd = page.evaluate(box)
+    C(k < s < a, "de fábrica el tablero va en medio")
+    page.click(".vista-btn"); page.wait_for_timeout(200)
+    page.click(".vmenu button:text-is('Izquierda')"); page.wait_for_timeout(200)
+    k, s, a, _ = page.evaluate(box)
+    C(s < k and s < a, "se puede mover a la izquierda")
+    page.click(".vmenu button:text-is('Derecha')"); page.wait_for_timeout(200)
+    k, s, a, _ = page.evaluate(box)
+    C(k < s and a < s, "y a la derecha")
+    page.click(".vmenu button:text-is('Grande')"); page.wait_for_timeout(200)
+    C(page.evaluate(box)[3] > wd, "el tablero se puede agrandar")
+    page.click(".vmenu button:text-is('Compacta')"); page.wait_for_timeout(200)
+    C(page.evaluate("!document.querySelector('#view-game .kf').offsetParent && document.querySelector('#view-game .ls-say').offsetHeight < 70"), "Karen compacta es un renglón")
+    page.click(".vmenu button:text-is('Oculta')"); page.wait_for_timeout(200)
+    C(not page.is_visible("#view-game .ls-karen"), "Karen se puede ocultar")
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    C(page.evaluate("!document.querySelector('.vmenu') && !!PL"), "Escape cierra el menú sin salir de la partida")
+    page.evaluate("void plOfferDraw(PL.tok)"); page.wait_for_timeout(300)
+    C(page.evaluate("!!document.querySelector('#toast') && /tablas/i.test(document.querySelector('#toast').textContent)"), "con Karen oculta su respuesta sale como aviso")
+    page.evaluate("PL.g.move('e4'); PL.g.move('e5'); drawMoves(PL)")
+    C(page.is_visible(".mv-list") and page.evaluate("document.querySelectorAll('.mv-list li span:not(.n)').length") == 2, "las jugadas se anotan junto al tablero")
+    page.evaluate("plClose(); schOpen('tablero')"); page.wait_for_timeout(900)
+    C(page.is_visible("#view-lesson .ls-say") and len(page.inner_text("#view-lesson .ls-say")) > 20, "en la Escuela Karen siempre da la lección")
+    page.reload(); page.wait_for_timeout(900)
+    C(page.evaluate("[document.documentElement.dataset.vk, document.documentElement.dataset.vb, document.documentElement.dataset.vs].join()") == "off,right,big", "la vista se guarda")
+    C(not errors(page), "sin errores: " + "; ".join(errors(page))[:200])
+    ctx.close()
+    screens = ["schOpen('tablero')", "plStart(0, 'w', 0)", "plStart(0, 'w', 1)", "visOpen('coords')", "startLevel('mate1', 0)"]
+    for w, hh in [(390, 844), (1024, 700), (1280, 585), (1366, 650), (1920, 945)]:
+        bad = []
+        ctx, page = open_app(b, base_state(solved=10, achSeen=True), viewport=(w, hh), mobile=w < 900)
+        for vk, vb, vs in [("mini", "left", "normal"), ("off", "right", "normal"), ("full", "center", "big"), ("mini", "left", "big"), ("off", "right", "big")]:
+            page.evaluate(f"S.settings.view = {{ karen: '{vk}', board: '{vb}', size: '{vs}' }}; applyVista()")
+            for js in screens:
+                page.evaluate("document.querySelectorAll('.modal, .ach-pop, #toast').forEach(m => m.remove()); if (PL) plClose(); if (LS) schClose(true); if (session) leaveSession(); void 0")
+                page.evaluate("(() => { " + js + " })()"); page.wait_for_timeout(800)
+                bad += [f"{vk}/{vb}/{vs} {js}: {x}" for x in page.evaluate(audit)]
+                if page.evaluate("document.documentElement.scrollHeight > innerHeight + 3 || document.documentElement.scrollWidth > innerWidth + 1"):
+                    bad.append(f"{vk}/{vb}/{vs} {js}: no cabe")
+        C(not bad, f"{w}×{hh}: 5 vistas por 5 pantallas, todo cabe" + (" — " + "; ".join(bad[:4]) if bad else ""))
+        ctx.close()
+
+
 def t_lugares(b):
     print("\n[cada pestaña es un lugar: fondo y música propios]")
     ctx, page = open_app(b, base_state())
     seen, songs = set(), set()
-    for tab in ["map", "school", "arena", "analyze", "progress"]:
+    for tab in ["home", "map", "school", "arena", "analyze", "progress"]:
         page.evaluate(f"setTab('{tab}')"); page.wait_for_timeout(650)
         seen.add(page.evaluate("getComputedStyle(document.documentElement).backgroundColor"))
         songs.add(page.evaluate("Music.songFor(Music.view)"))
-    C(len(seen) == 5, "cinco colores de fondo distintos")
-    C(len(songs) == 5, "cinco canciones distintas: " + ", ".join(sorted(songs)))
-    ok = page.evaluate("Promise.all(['mapa','jugar','analizar','progreso'].map(n => fetch('fondos/' + n + '.svg').then(r => r.ok))).then(x => x.every(Boolean))")
+    C(len(seen) == 6, "seis colores de fondo distintos")
+    C(len(songs) == 6, "seis canciones distintas: " + ", ".join(sorted(songs)))
+    ok = page.evaluate("Promise.all(['inicio','mapa','jugar','analizar','progreso'].map(n => fetch('fondos/' + n + '.svg').then(r => r.ok))).then(x => x.every(Boolean))")
     C(ok, "los dibujos de fondo se publican")
     page.evaluate("S.settings.music = true"); page.mouse.click(200, 300)
-    for tab in ["arena", "analyze", "progress"]:
+    for tab in ["map", "arena", "analyze", "progress"]:
         page.evaluate(f"setTab('{tab}')"); page.wait_for_timeout(1500)
         C(page.evaluate("Music.playing && Music.song === SONG_OF[Music.view]"), f"al entrar a {tab} cambia la canción")
     C(not errors(page), "sin errores")
@@ -654,7 +729,7 @@ def t_envivo(b):
     ctx.close()
 
 
-TESTS = {"espacios": t_espacios, "sonidos": t_sonidos, "lugares": t_lugares, "envivo": t_envivo, "regresion": t_regresion, "tutorial": t_tutorial, "vidas": t_vidas, "plus": t_plus, "repaso": t_repaso, "arena": t_arena, "jefa": t_jefa, "vision": t_vision, "repertorio": t_repertorio,
+TESTS = {"inicio": t_inicio, "vista": t_vista, "espacios": t_espacios, "sonidos": t_sonidos, "lugares": t_lugares, "envivo": t_envivo, "regresion": t_regresion, "tutorial": t_tutorial, "vidas": t_vidas, "plus": t_plus, "repaso": t_repaso, "arena": t_arena, "jefa": t_jefa, "vision": t_vision, "repertorio": t_repertorio,
          "reto": t_reto, "variantes": t_variantes, "diagnostico": t_diagnostico, "logros": t_logros_tema_teclado, "sw": t_sw, "pantallas": t_pantallas}
 
 if __name__ == "__main__":

@@ -42,6 +42,7 @@
 - **Tu plan de hoy:** tres o cuatro tareas cortas que cambian cada día según lo que más te ayuda (el reto diario, tu repaso, tu tema más débil, tus errores, la siguiente lección o una partida), con racha de días seguidos, meta de la semana y 30 logros para desbloquear.
 - **Jugar contra Karen:** partidas completas en 8 niveles, de principiante a unos 1750 de elo, con o sin reloj. Puedes deshacer, pedir pistas y analizar la partida al terminar. Y al final del camino, la jefa final: Karen maestra, que no te deja deshacer ni una jugada.
 - **Entrena jugando:** repertorio de aperturas de memoria con repaso espaciado, visión de tablero (encuentra casillas contra el reloj) y reto entre amigos (los mismos 5 puzzles con un enlace, a ver quién gana).
+- **Inicio:** al abrir ves qué sigue: tu próximo nivel, el plan de hoy, el reto diario, tu entrenamiento y cómo va tu progreso.
 - **Mapa de niveles:** ocho mundos de táctica (mate en 1, piezas colgadas, defensa, horquillas, mate en 2, clavadas, ataques descubiertos y táctica mixta) con 138 niveles en total, hasta 20 por mundo. Repetir un nivel trae puzzles nuevos.
 - **Modo infinito:** puzzles sin fin que mezclan todos los mundos y se ponen más difíciles con cada acierto. Tres corazones, un nivel nuevo cada 5 puzzles y tu récord para superar.
 - **Un nivel secreto:** cuando termines todos los mundos y todas las lecciones, Karen tiene algo preparado. No te diremos qué es.
@@ -56,7 +57,8 @@
 - **Practica con tus errores:** cada error de tus partidas se vuelve un puzzle, agrupado por tipo (piezas sin defensa, tácticas que no ves, mates…). Al resolverlo o fallarlo, Karen te explica qué pasó en tu partida.
 - **Karen, la mascota:** da el tutorial, enseña en la Escuela y te aconseja de vez en cuando, con cientos de frases distintas. Pone cara y gesto según lo que dice (señala lo que te está explicando, levanta el puño o el pulgar cuando aciertas, saluda con ✌ y guiño, se pone nerviosa cuando algo sale mal…), parpadea, mueve la boca al hablar y sostiene la lupa cuando analiza.
 - **Vidas:** cinco vidas que se recuperan cada 30 minutos; se pierde una por cada puzzle fallado en los niveles y al salir a la mitad. El repaso, tus errores, el reto diario, la Escuela y las partidas contra Karen no gastan vidas. Con el Pase de apoyo (opcional) las vidas no tienen límite y apoyas a que la app siga gratis.
-- **Cada pestaña es un lugar:** el mapa, el cuaderno de la Escuela, el club de ajedrez, la mesa de detective y la sala de trofeos tienen su propio fondo dibujado y su propia canción.
+- **Tu pantalla, a tu modo:** con el botón Vista eliges si Karen sale completa, en una línea u oculta, y en computadora si el tablero va a la izquierda, en medio o a la derecha y de qué tamaño.
+- **Cada pestaña es un lugar:** la mesa de Inicio, el mapa, el cuaderno de la Escuela, el club de ajedrez, la mesa de detective y la sala de trofeos tienen su propio fondo dibujado y su propia canción.
 - **Análisis en vivo:** mientras Stockfish revisa tu partida, el tablero avanza, la lupa sigue la jugada que está pensando y Karen llena la planilla y comenta.
 - **Detalles:** música tranquila en los menús, lo-fi para estudiar en la Escuela y un tema propio para el duelo, foto de perfil, varios perfiles en la misma computadora y cuentas opcionales para sincronizar entre dispositivos.
 

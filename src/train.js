@@ -27,7 +27,7 @@ async function loadPlus(uid) {
     const was = hasPlus();
     PLUS = u ? { uid, until: u } : null;
     try { if (PLUS) localStorage.setItem(PLUS_KEY, JSON.stringify(PLUS)); else localStorage.removeItem(PLUS_KEY); } catch (e) { /* sin almacenamiento */ }
-    if (hasPlus() && !was) { renderChips(); if (!session && currentTab === 'map') renderMap(false); }
+    if (hasPlus() && !was) { renderChips(); if (!session && currentTab === 'home') renderHome(); }
     if (hasPlus() && !S.plusThanked) { S.plusThanked = true; save(); setTimeout(() => Mascot.say('¡Gracias por apoyar De Peón a Rey! Tus vidas ya no tienen límite. Esto me ayuda muchísimo.', { mood: 'cheer', emote: 'heart', prop: 'crown', gap: 0 }), 1200); }
   } catch (e) { /* sin conexión o sin permiso: se queda lo guardado */ }
 }
@@ -299,7 +299,7 @@ function planCard() {
 function planDoneFx() {
   Sound.play('planDone');
   celebrate(['--brass', '--good', '--violet', '--sq-light'], 120);
-  if (!session && currentTab === 'map') renderMap(false);
+  if (!session && currentTab === 'home') renderHome();
   Mascot.say(karenLine('planDone'), { mood: 'cheer', emote: 'sparkle', prop: 'partyhat', gap: 0 });
 }
 

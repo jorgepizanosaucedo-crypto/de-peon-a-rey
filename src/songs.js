@@ -53,9 +53,22 @@ const WALTZ = (() => {
     [[0, 88, 8], [8, 91, 4]], [[0, 90, 8], [8, 87, 4]], [[0, 88, 4], [4, 84, 4], [8, 79, 4]], [[0, 81, 4], [4, 78, 4], [8, 74, 4]]];
   return { form: [[P1, m1], [P2, m2], [P3, m3], [P2, m2]], bars: 32 };
 })();
+// Mapa — "Sendero": aire de caminata en Sol, en doce octavos. Arpa que camina, contrabajo, semillas y un clarinete que silba.
+const TRAIL = (() => {
+  const G = { v: [62, 67, 71, 74], b: 43 }, D = { v: [62, 66, 69, 74], b: 42 }, Em = { v: [64, 67, 71, 76], b: 40 }, C = { v: [64, 67, 72, 76], b: 36 }, Dd = { v: [62, 66, 69, 72], b: 38 }, Am = { v: [64, 69, 72, 76], b: 45 };
+  const A = [G, D, Em, C, G, D, C, Dd], B = [Em, C, G, D, Em, C, Am, Dd];
+  const m1 = [
+    [[0, 74, 3], [3, 71, 3], [6, 74, 2], [8, 76, 1], [9, 79, 3]], [[0, 78, 5], [5, 76, 1], [6, 74, 6]], [[0, 76, 3], [3, 71, 3], [6, 79, 2], [8, 78, 1], [9, 76, 3]], [[0, 74, 2], [2, 72, 1], [3, 76, 8]],
+    [[0, 74, 3], [3, 71, 3], [6, 74, 2], [8, 76, 1], [9, 79, 3]], [[0, 81, 5], [5, 79, 1], [6, 78, 6]], [[0, 79, 3], [3, 76, 3], [6, 72, 2], [8, 74, 1], [9, 76, 3]], [[0, 74, 9]]];
+  const m2 = [
+    [[0, 83, 5], [5, 81, 1], [6, 79, 6]], [[0, 79, 2], [2, 78, 1], [3, 76, 3], [6, 72, 6]], [[0, 74, 3], [3, 79, 3], [6, 83, 6]], [[0, 81, 9]],
+    [[0, 83, 3], [3, 79, 3], [6, 76, 6]], [[0, 76, 2], [2, 78, 1], [3, 79, 3], [6, 84, 6]], [[0, 81, 3], [3, 76, 3], [6, 72, 3], [9, 76, 3]], [[0, 78, 4], [6, 74, 6]]];
+  return { form: [[A, null], [A, m1], [B, m2], [A, m1]], bars: 32 };
+})();
 // de cada canción: bpm, pasos por compás, compases, volumen (medido en dBFS para que ninguna salte), filtro, siseo de disco,
 // instrumento solista y las grabaciones que hay que tener listas antes de empezar
 const SONGS = {
+  sendero: { bpm: 68, spb: 12, bars: () => TRAIL.bars, gain: 1.7, tone: 7500, vin: 0, lead: 'clarinete', band: ['arpa', 'bajo', 'clarinete', 'shaker', 'bombo'] },
   bossa: { bpm: 84, spb: 16, bars: () => SONG.bars, gain: 1.19, tone: 7500, vin: 0, lead: 'flauta', band: ['piano', 'bajo', 'flauta', 'cuerdas', 'shaker', 'aro', 'bombo'] },
   lofi: { bpm: 72, spb: 16, bars: () => LOFI.bars, gain: 1.5, tone: 3200, vin: 0.09, lead: 'marimba', band: ['piano', 'bajo', 'marimba', 'cuerdas', 'shaker', 'tarola', 'bombo'] },
   duel: { bpm: 76, spb: 16, bars: () => DUEL.bars, gain: 1.33, tone: 6500, vin: 0, lead: 'arpa', band: ['piano', 'bajo', 'arpa', 'cuerdas', 'timbal', 'bombo'] },
@@ -93,4 +106,16 @@ function playVals(M, c, k, t) {
   if (s === 4 || s === 8) ch.v.forEach((n, i) => M.ep(c, t + i * 0.006 + hum(), n, sp * 2.2, 0.026 * r()));
   if (mel) for (const [ms, n] of mel[bi]) if (ms === s) { M.kalimba(c, t + hum(), n, 0.095 * r()); if (ms === 0) M.kalimba(c, t + 0.012, n + 12, 0.022); }
   if (bi === 7 && s >= 8) M.kalimba(c, t, ch.v[(s - 8) % 3] + 24, 0.03); // la cuerda de la cajita
+}
+function playSendero(M, c, k, t) {
+  const sp = 60 / M.bpm / 4, bar = Math.floor(k / 12), s = k % 12, [chords, mel] = TRAIL.form[Math.floor(bar / 8) % TRAIL.form.length], bi = bar % 8, ch = chords[bi];
+  const r = () => 0.85 + Math.random() * 0.3, hum = () => Math.random() * 0.01;
+  // el arpa camina: largo, corto, largo, corto
+  const walk = { 0: 0, 2: 2, 3: 1, 5: 3, 6: 2, 8: 1, 9: 3, 11: 2 };
+  if (walk[s] != null) Snd.note('arpa', t + hum(), ch.v[walk[s]], (s % 6 === 0 ? 0.24 : 0.16) * r(), 1.4, M.bus.keys);
+  if (s === 0) M.bass(c, t, ch.b, sp * 5, 0.1 * r());
+  if (s === 6) M.bass(c, t, ch.b + 7 > 50 ? ch.b - 5 : ch.b + 7, sp * 4, 0.07 * r());
+  if (s % 3 === 0) M.hit(s % 6 ? 'shaker1' : 'shaker2', t + hum(), (s % 6 ? 0.08 : 0.05) * r());
+  if (s === 0) M.hit('bombo', t, 0.16 * r());
+  if (mel) for (const [ms, n, len] of mel[bi]) if (ms === s) M.vib(c, t + hum(), n, len * sp, 0.08 * r());
 }

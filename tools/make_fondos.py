@@ -97,8 +97,25 @@ def progreso():
     save("progreso.svg", n, n, f'<g fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{b}<path stroke-width="4" d="{dots}"/></g>')
 
 
+def inicio():
+    """La mesa donde empieza el día: tazas de café, marcas de taza, lápices, notas y un peón."""
+    n, rnd = 420, random.Random(11)
+    taza = "M-18-12H14V4C14 14 6 18-2 18C-10 18-18 14-18 4ZM14-7C27-10 27 9 13 7M-9-20C-13-26-5-28-9-35M2-20C-2-26 6-28 2-35"
+    lapiz = "M-34 5L-34-5L20-5L34 0L20 5ZM20-5V5M-26-5V5M28-2V2"
+    nota = "M-20-22H20V14L10 24H-20ZM20 14H10V24M-12-10H12M-12-1H12M-12 8H2"
+    peon = "M-10 17H10C9 9 5 6 4-1H-4C-5 6-9 9-10 17ZM-7-1H7M5-3A7.500 7.500 0 1 0-5-3"
+    lista = "M-14-10l4 4l7-9M2-9H16M-14 6l4 4l7-9M2 7H16"
+    put = [(taza, 72, 78, -4), (lapiz, 214, 62, 24), (nota, 350, 88, 7), (peon, 142, 176, -8), (lista, 262, 184, -6), (nota, 52, 262, -8), (taza, 364, 268, 5), (lapiz, 176, 306, -32), (peon, 288, 352, 9), (lista, 80, 372, 8)]
+    b = "".join(f'<path transform="translate({x} {y}) rotate({r})" d="{d}"/>' for d, x, y, r in put)
+
+    def marca(cx, cy, r, a0, a1):  # la marca que deja la taza: un círculo que no cierra
+        return wob(rnd, [(cx + r * math.cos(a0 + (a1 - a0) * i / 22), cy + r * math.sin(a0 + (a1 - a0) * i / 22)) for i in range(23)])
+    m = marca(232, 252, 27, .4, 6.2) + marca(380, 180, 22, 2, 7.4) + marca(28, 164, 22, -1, 4.6)
+    save("inicio.svg", n, n, f'<g fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">{b}<path stroke-width="4.5" opacity=".45" d="{m}"/></g>')
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    mapa(); jugar(); analizar(); progreso()
+    inicio(); mapa(); jugar(); analizar(); progreso()
     for f in sorted(os.listdir(OUT)):
         print(f, os.path.getsize(os.path.join(OUT, f)), "bytes")

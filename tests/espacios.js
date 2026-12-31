@@ -7,7 +7,7 @@
   const lined = e => parseFloat(css(e).borderTopWidth) > 0 || e.matches('.board-wrap');
   const pick = 'button, .btn, .card, input, .board-wrap, .speech, .seg, .pl-clock, .notice, .world-banner, .ls-prog, .rep-prog, .vis-bar, h2, h3';
   for (const root of document.querySelectorAll('main .view:not([hidden]), .modal')) {
-    const els = [...root.querySelectorAll(pick)].filter(e => { const r = box(e), c = css(e); return r.width > 4 && r.height > 4 && +c.opacity > 0.05 && c.visibility !== 'hidden' && c.position !== 'absolute' && !e.closest('.board, svg, .movelist, .az-coach, .fichero, .cols-dg'); });
+    const els = [...root.querySelectorAll(pick)].filter(e => { const r = box(e), c = css(e); return r.width > 4 && r.height > 4 && +c.opacity > 0.05 && c.visibility !== 'hidden' && c.position !== 'absolute' && !e.closest('.board, svg, .movelist, .az-coach, .mi-list, .mv-list, .fichero, .cols-dg'); });
     els.forEach((a, i) => {
       const A = box(a);
       if (A.right > W + 1 || A.left < -1) out.push('fuera de la pantalla: ' + name(a));

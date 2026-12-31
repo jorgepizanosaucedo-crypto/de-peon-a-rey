@@ -896,7 +896,7 @@ class Engine {
   newGame() { if (this.w) { this.w.postMessage('ucinewgame'); this.w.postMessage('isready'); } }
 }
 const engine = new Engine();
-const APP_VERSION = '2.12';
+const APP_VERSION = '2.13';
 
 // ---------------------------------------------------------------- música de fondo
 // Bossa tranquila: piano vertical, flauta, contrabajo y percusión de mano. La partitura está aquí; los instrumentos son
@@ -999,7 +999,7 @@ const DUEL = (() => {
   return { form: [[P1, null], [P1, m1], [P2, m2], [P1, m1]], bars: 32 };
 })();
 // cada lugar de la app tiene su canción
-const SONG_OF = { map: 'bossa', school: 'lofi', lesson: 'lofi', duel: 'duel', arena: 'swing', game: 'swing', analyze: 'noir', progress: 'vals' };
+const SONG_OF = { home: 'bossa', map: 'sendero', school: 'lofi', lesson: 'lofi', duel: 'duel', arena: 'swing', game: 'swing', analyze: 'noir', progress: 'vals' };
 const Music = {
   vol: 0.4, playing: false, gesture: false, view: 'map', timer: null, stopT: null, swapT: null, step: 0, nextT: 0, bus: null, song: 'bossa', vinyl: null,
   override: null, duck: 1, // override: una canción (o 'silence') que manda sobre la de la pantalla, como en la cinemática del duelo
@@ -1049,7 +1049,7 @@ const Music = {
     for (let at = 0; at < dur - 1; at += 4.2) for (const n of notes) Snd.note('cuerdas', t + at, n, vel * 14, Math.min(dur - at, 4.9), this.bus.pad, at ? 0.9 : 0.5);
   },
   hit(name, t, vel, rate = 1) { Snd.at(name, t, vel, rate * (0.98 + Math.random() * 0.04), this.bus.perc); },
-  playStep(c, k, t) { if (this.song === 'lofi') this.playLofi(c, k, t); else if (this.song === 'duel') this.playDuel(c, k, t); else if (this.song === 'swing') playSwing(this, c, k, t); else if (this.song === 'noir') playNoir(this, c, k, t); else if (this.song === 'vals') playVals(this, c, k, t); else this.playBossa(c, k, t); },
+  playStep(c, k, t) { if (this.song === 'lofi') this.playLofi(c, k, t); else if (this.song === 'duel') this.playDuel(c, k, t); else if (this.song === 'swing') playSwing(this, c, k, t); else if (this.song === 'noir') playNoir(this, c, k, t); else if (this.song === 'vals') playVals(this, c, k, t); else if (this.song === 'sendero') playSendero(this, c, k, t); else this.playBossa(c, k, t); },
   playDuel(c, k, t) {
     const sp = 60 / this.bpm / 4, bar = Math.floor(k / 16), s = k % 16;
     const sec = Math.floor(bar / 8) % DUEL.form.length, [chords, mel] = DUEL.form[sec], bi = bar % 8, ch = chords[bi];
@@ -1462,6 +1462,7 @@ class Typer {
   constructor() { this.cur = null; this.t = null; }
   type(el, text, fig, done) {
     this.stop();
+    const hidden = !el.offsetParent; // con Karen oculta no se escribe ni suena: el texto queda listo de una vez
     const shown = h('span', { class: 'ty-text', 'aria-hidden': 'true' });
     el.textContent = '';
     el.append(h('span', { class: 'ty-ghost', 'aria-hidden': 'true' }, text), shown, h('span', { class: 'visually-hidden' }, text));
@@ -1470,6 +1471,7 @@ class Typer {
     const step = clamp(2600 / weight, 8, 34);
     let i = 0, lastSnd = 0;
     const cur = this.cur = { text, shown, done, fig };
+    if (hidden) return this.finish();
     if (fig) fig.startTalk();
     const tick = () => {
       if (this.cur !== cur) return;
@@ -1585,6 +1587,7 @@ const Mascot = {
   sayInline(text, o = {}) {
     const anchor = $('#view-play .result .stat-grid') || $('#view-play #status');
     if (!anchor || $('#view-play').hidden) return false;
+    if (karenHidden() && !(session && session.kind === 'mine')) return true; // en tus errores la explicación siempre se muestra
     this.clearNote(true);
     const fig = new KarenFig(KHEAD), p = h('p');
     const close = () => { this.noteTy.stop(); note.classList.add('out'); setTimeout(() => note.remove(), 220); };
@@ -1638,7 +1641,7 @@ const Mascot = {
 let lastInput = Date.now();
 for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
 setInterval(() => {
-  if (Music.view !== 'map' || session || tour || document.hidden || document.body.classList.contains('gated')) return;
+  if (!['home', 'map'].includes(Music.view) || session || tour || document.hidden || document.body.classList.contains('gated')) return;
   if (Date.now() - lastInput > 25000 && Date.now() - Mascot.lastIdle > 240000) { Mascot.lastIdle = Date.now(); Mascot.react('idle'); }
 }, 5000);
 function miniPiece(code, cls, color = 'w') {
@@ -1767,7 +1770,7 @@ function startDaily() {
 }
 setInterval(() => {
   const el = $('#daily-cd'); if (el) el.textContent = untilMidnight();
-  if (el && el.dataset.day && el.dataset.day !== todayStr() && !session && currentTab === 'map') renderMap(false);
+  if (el && el.dataset.day && el.dataset.day !== todayStr() && !session && currentTab === 'home') renderHome();
 }, 1000);
 function sfxForSan(san) {
   if (!san) return 'move';
@@ -1809,8 +1812,8 @@ function countUp(el, to, fmt, ms = 700) {
 const wp = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamp(cp, -10000, 10000))) - 1);
 
 // ---------------------------------------------------------------- interfaz general
-let currentTab = 'map';
-const PLACE_OF = { map: 'mapa', play: 'mapa', school: 'escuela', lesson: 'escuela', duel: 'escuela', arena: 'jugar', game: 'jugar', analyze: 'analizar', progress: 'progreso' };
+let currentTab = 'home';
+const PLACE_OF = { home: 'inicio', map: 'mapa', play: 'mapa', school: 'escuela', lesson: 'escuela', duel: 'escuela', arena: 'jugar', game: 'jugar', analyze: 'analizar', progress: 'progreso' };
 function showView(name) {
   Music.view = name; Music.update();
   document.documentElement.dataset.place = PLACE_OF[name] || 'mapa'; // cada pestaña tiene su propio fondo
@@ -1831,18 +1834,20 @@ function setTab(name) {
   if (DU) duelClose();
   if (PL) plClose();
   currentTab = name;
+  const tab = name === 'progress' ? 'home' : name; // tu progreso se abre desde Inicio
   $('#app').classList.remove('wide', 'live');
-  for (const t of $$('.tab')) t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
-  const ti = TABS.indexOf(name);
+  for (const t of $$('.tab')) t.setAttribute('aria-selected', t.dataset.tab === tab ? 'true' : 'false');
+  const ti = TABS.indexOf(tab);
   if (ti >= 0) $('.tabbar-inner').style.setProperty('--ti', ti);
   showView(name);
+  if (name === 'home') renderHome();
   if (name === 'map') renderMap(true);
   if (name === 'school') renderSchool();
   if (name === 'analyze') renderAnalyze();
   if (name === 'progress') renderProgress();
   if (name === 'arena') renderArena();
 }
-const TABS = ['map', 'school', 'arena', 'analyze', 'progress'];
+const TABS = ['home', 'map', 'school', 'arena', 'analyze'];
 for (const t of $$('.tab')) t.addEventListener('click', () => setTab(t.dataset.tab));
 
 let shownChips = null;
@@ -1921,64 +1926,13 @@ const wideTrail = matchMedia('(min-width: 700px)');
 wideTrail.addEventListener('change', () => { if (currentTab === 'map' && !session && !LS && !PL && !DU) renderMap(false); });
 
 // ---------------------------------------------------------------- mapa
-let mapScrolled = false;
 function renderMap(scroll) {
   renderChips();
   const root = $('#view-map'); root.textContent = '';
   const ws = worldState(), gated = schoolGated();
   if (gated) root.append(schoolCta());
-  root.append(planCard());
-
-  // reto diario
-  {
-    const d = todayStr(), rec = S.daily[d], n = dailyNumber(d);
-    const sq = h('div', { class: 'daily-sq', 'aria-hidden': 'true' });
-    for (let i = 0; i < 5; i++) sq.append(h('span', { class: rec ? resClass(rec.res[i]) : '' }));
-    const pts = rec ? rec.res.reduce((a, b) => a + (b || 0), 0) : 0;
-    const shareHost = h('div', { class: 'share-host' });
-    const card = h('div', { class: 'card daily' },
-      h('div', { class: 'dl' },
-        h('div', { class: 'section-title', style: { margin: 0 } }, `Reto diario #${n}`),
-        h('h3', null, rec && rec.done ? `${pts}/5 en ${fmtClock(rec.ms || 0)}` : rec ? 'Te faltan ' + (5 - rec.res.length) : 'Cinco puzzles, los mismos para todos'),
-        sq),
-      rec && rec.done
-        ? h('button', { class: 'btn small primary', onclick: () => shareResult(d, shareHost) }, 'Compartir')
-        : h('button', { class: 'btn small primary', onclick: () => startDaily() }, rec ? 'Continuar' : 'Jugar'),
-      h('div', { class: 'meta' }, rec && rec.done
-        ? ['Siguiente reto en ', h('span', { id: 'daily-cd', class: 'mono', 'data-day': d }, untilMidnight()), dailyStreak() > 1 ? `. Racha de ${dailyStreak()} días.` : '']
-        : 'No gasta vidas. Un intento por día.'),
-      shareHost);
-    root.append(card);
-  }
-  root.append(infCard());
-
-  // entrenamiento personal: errores de tus partidas (se practican con la explicación de Karen) y puzzles fallados
-  const pendMine = S.mine.filter(m => !m.mastered);
-  const train = h('div', { class: 'train' });
-  root.append(h('p', { class: 'section-title' }, 'Tu entrenamiento'), train);
-  if (pendMine.length || S.review.length) {
-    const dm = srsDueCount('m'), dp = srsDueCount('p');
-    train.append(
-      h('div', { class: 'card' + (dm ? ' due' : '') },
-        h('div', { class: 'big', style: { color: 'var(--mine)' } }, String(dm || pendMine.length)),
-        h('div', { class: 'lbl' }, dm ? `errores de tus partidas para hoy (de ${pendMine.length})` : 'errores de tus partidas por corregir'),
-        h('button', { class: 'btn small' + (dm ? ' brass' : ''), disabled: !pendMine.length, onclick: () => { AZ.view = 'mine'; setTab('analyze'); } }, 'Practicar')),
-      h('div', { class: 'card' + (dp ? ' due' : '') },
-        h('div', { class: 'big' }, String(dp || S.review.length)),
-        h('div', { class: 'lbl' }, dp ? `puzzles para repasar hoy (de ${S.review.length})` : S.review.length ? `puzzles fallados · el próximo vuelve ${repWhen(Math.min(...S.review.map(id => srsGet('p:' + id)[1])))}` : 'puzzles fallados para repasar'),
-        h('button', { class: 'btn small' + (dp ? ' brass' : ''), disabled: !S.review.length, onclick: () => startReview() }, 'Repasar')));
-  } else {
-    train.append(h('div', { class: 'card train-empty' },
-      h('strong', null, 'Convierte tus errores en puzzles'),
-      h('div', { class: 'lbl' }, 'Analiza una de tus partidas y cada error grave aparecerá aquí para practicarlo. Repasar no gasta vidas.'),
-      h('div', { class: 'row' }, h('button', { class: 'btn small', onclick: () => setTab('analyze') }, 'Analizar una partida'))));
-  }
-  if (S.lives === 0 && !hasPlus()) {
-    root.append(h('div', { class: 'notice bad nl-notice', style: { marginBottom: '20px' } },
-      h('div', null, h('strong', null, 'Sin vidas por ahora. '), `Recuperas una cada 30 minutos (la siguiente en ${fmtMs(nextLifeIn())}). Mientras tanto, repasa tus errores, juega contra Karen o haz el reto diario: no gastan vidas.`),
-      h('button', { class: 'btn small brass', onclick: () => noLivesModal() }, 'Opciones')));
-  }
-
+  const out = livesNotice(); if (out) root.append(out);
+  root.append(mapIndex(ws));
   const cutWorlds = root.children.length;
   let currentNode = null;
   ws.forEach((w, wi) => {
@@ -2057,9 +2011,9 @@ function renderMap(scroll) {
   revealOnScroll(root);
   duelMaybeIntro();
   if (tokenHopPending && currentNode) {
-    const go = tokenHopPending; tokenHopPending = null; mapScrolled = true;
+    const go = tokenHopPending; tokenHopPending = null;
     setTimeout(() => { if (Music.view !== 'map' || !currentNode.isConnected) return; currentNode.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(go, 520); }, 60);
-  } else if (scroll && currentNode && !mapScrolled && Object.keys(S.levels).length) { mapScrolled = true; setTimeout(() => { if (Music.view === 'map' && currentNode.isConnected) currentNode.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }, 60); }
+  } else if (scroll && currentNode && Object.keys(S.levels).length) currentNode.scrollIntoView({ block: 'center' }); // el mapa se abre en tu nivel
   tokenHopPending = null;
 }
 
@@ -2251,6 +2205,7 @@ function infCard() {
 let session = null, board = null, game = null, st = null;
 function startSession(opts) {
   session = Object.assign({ i: 0, results: [], ratingStart: S.rating, rankStart: rankShown(), rankProgress0: rankProgress(), t0: Date.now(), msBefore: 0 }, opts);
+  if (session.kind === 'level' || session.kind === 'skip') currentTab = 'map'; // al terminar un nivel se regresa al mapa, donde salta tu pieza
   $('#app').classList.remove('wide');
   showView('play');
   const root = $('#view-play'); root.textContent = '';
@@ -2258,7 +2213,7 @@ function startSession(opts) {
     h('button', { class: 'icon-btn', 'aria-label': 'Salir', onclick: () => exitSession() }, icon('i-close')),
     h('div', { class: 't' }, h('div', { class: 'k' }, session.kicker), h('h2', { id: 'play-title' }, session.title)),
     session.kind === 'level' || session.kind === 'skip' ? h('span', { class: 'chip' }, icon('i-heart', 'heart'), String(S.lives))
-      : session.kind === 'infinite' ? infHearts() : null);
+      : session.kind === 'infinite' ? infHearts() : null, vistaBtn());
   const pips = h('div', { class: 'pips', id: 'pips' });
   const host = h('div', { id: 'board-host' });
   const status = h('div', { class: 'status', id: 'status', 'aria-live': 'polite' });
@@ -2284,6 +2239,7 @@ function sessRun() {
   if (!session || (session.kind !== 'level' && session.kind !== 'skip') || S.run) return;
   S.run = { dev: devId(), k: session.kind, at: Date.now() }; save();
 }
+const backLabel = () => (currentTab === 'home' ? 'Volver a Inicio' : currentTab === 'arena' ? 'Volver a Jugar' : currentTab === 'analyze' ? 'Volver a Analizar' : 'Volver al mapa');
 function leaveSession(after) {
   Mascot.clearNote(true);
   if (session && session.kind === 'infinite' && session.inf.solved) { S.inf.total += session.inf.solved; save(); }
@@ -2688,7 +2644,7 @@ function finishSession() {
   } else if (s0.kind === 'review' && S.review.length) {
     btns.append(h('button', { class: 'btn primary', onclick: () => startReview() }, 'Seguir repasando'));
   }
-  btns.append(h('button', { class: 'btn', onclick: () => exitSession() }, 'Volver al mapa'));
+  btns.append(h('button', { class: 'btn', onclick: () => exitSession() }, backLabel()));
   root.append(h('div', { class: 'result' },
     h('div', { class: 'section-title' }, s0.kind === 'level' ? `${s0.title}, nivel ${s0.levelIdx + 1}` : s0.kicker), starRow, h('h2', null, headline), h('p', { class: 'muted' }, note),
     h('div', { class: 'stat-grid' },
@@ -2744,7 +2700,7 @@ function finishInfinite() {
   const btns = h('div', { class: 'stack' },
     h('button', { class: 'btn primary', onclick: () => startInfinite() }, 'Jugar otra vez'),
     inf.solved ? h('button', { class: 'btn', onclick: () => shareResult(null, shareHost, infShareText(res)) }, 'Compartir') : null, shareHost,
-    h('button', { class: 'btn', onclick: () => exitSession() }, 'Volver al mapa'));
+    h('button', { class: 'btn', onclick: () => exitSession() }, backLabel()));
   root.append(h('div', { class: 'result inf-result' + (record ? ' record' : '') },
     h('div', { class: 'section-title' }, 'Modo infinito'),
     h('div', { class: 'inf-score' }, infinitySvg('inf-svg big'), h('div', { class: 'n', id: 'inf-n' }, String(inf.solved)),
@@ -3272,7 +3228,7 @@ function renderAnalysis(root) {
   const userName = A.userColor === 'w' ? 'blancas' : 'negras';
   root.append(h('div', { class: 'play-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Volver', onclick: () => { AZ.running = null; AZ.line = null; AZ.view = AZ.back || (AZ.list.length ? 'list' : 'home'); AZ.back = null; renderAnalyze(); } }, icon('i-close')),
-    h('div', { class: 't' }, h('div', { class: 'k' }, `Tú con ${userName}${A.date ? ', ' + A.date : ''}`), h('h2', null, `vs ${A.opp || 'Rival'}`))));
+    h('div', { class: 't' }, h('div', { class: 'k' }, `Tú con ${userName}${A.date ? ', ' + A.date : ''}`), h('h2', null, `vs ${A.opp || 'Rival'}`)), A.done ? vistaBtn() : null));
   if (A.error) { root.append(h('div', { class: 'notice bad' }, A.error)); return; }
   if (!A.done) {
     renderLive(root, A);
@@ -3541,7 +3497,7 @@ function evalGraph(A) {
 function renderProgress() {
   renderChips();
   const root = $('#view-progress'); root.textContent = '';
-  root.append(h('h2', { style: { fontSize: '28px', fontWeight: 800, marginBottom: '14px' } }, 'Tu progreso'), accountCard());
+  root.append(h('div', { class: 'play-head prog-head' }, h('button', { class: 'icon-btn', 'aria-label': 'Volver a Inicio', onclick: () => setTab('home') }, icon('i-back')), h('h2', null, 'Tu progreso')), accountCard());
   {
     const k = rankShown(), rp = rankProgress();
     root.append(h('div', { class: 'card rank-card' },
@@ -3640,7 +3596,7 @@ function renderProgress() {
   const askReset = () => {
     resetBox.textContent = '';
     resetBox.append(h('span', { style: { fontWeight: 700 } }, '¿Borrar todo tu progreso?'),
-      h('button', { class: 'btn small', style: { borderColor: 'var(--bad)', color: 'var(--bad)' }, onclick: () => { const keep = { profile: S.profile, account: S.account, owner: S.owner, settings: S.settings, epoch: (S.epoch || 0) + 1 }; S = Object.assign(defaultState(), keep); save(); mapScrolled = false; renderProgress(); toast('Progreso reiniciado.'); } }, 'Sí, borrar'),
+      h('button', { class: 'btn small', style: { borderColor: 'var(--bad)', color: 'var(--bad)' }, onclick: () => { const keep = { profile: S.profile, account: S.account, owner: S.owner, settings: S.settings, epoch: (S.epoch || 0) + 1 }; S = Object.assign(defaultState(), keep); save(); renderProgress(); toast('Progreso reiniciado.'); } }, 'Sí, borrar'),
       h('button', { class: 'btn small', onclick: () => { resetBox.textContent = ''; resetBox.append(resetBtn); } }, 'Cancelar'));
   };
   const resetBtn = h('button', { class: 'btn small', onclick: askReset }, 'Reiniciar progreso');
@@ -3721,7 +3677,8 @@ function refreshAll() {
   if (session) return;
   if (LS) return;
   if (PL || DU) return;
-  if (currentTab === 'map') renderMap(false); else if (currentTab === 'progress') renderProgress(); else if (currentTab === 'school') renderSchool(); else if (currentTab === 'arena') renderArena(); else if (AZ.view === 'home') renderAnalyze();
+  applyVista();
+  if (currentTab === 'home') renderHome(); else if (currentTab === 'map') renderMap(false); else if (currentTab === 'progress') renderProgress(); else if (currentTab === 'school') renderSchool(); else if (currentTab === 'arena') renderArena(); else if (AZ.view === 'home') renderAnalyze();
 }
 function fbRef(uid) {
   const doc = Auth.fb.firestore().collection('users').doc(uid);
@@ -3815,15 +3772,15 @@ const Profiles = {
     }
     if (session) { session = null; if (board) { board.setInteractive(false); board.setPick(null); } }
     if (LS) schClose(true);
-    S = defaultState(); localSave(); mapScrolled = false; Mascot.hide(true); Music.update();
+    S = defaultState(); localSave(); Mascot.hide(true); Music.update();
     gate('welcome', { info: wipe ? 'Cerraste sesión y se borraron tus datos de este navegador.' : 'Cerraste sesión. Tu perfil quedó guardado en este navegador.' });
   },
   enter(id) {
     let st = null;
     try { const raw = localStorage.getItem(pslot(id)); if (raw) st = normalizeState(safeParse(raw)); } catch (e) { /* dañado */ }
     if (!st || !st.profile) { this.remove(id); gate('welcome', { err: 'Ese perfil ya no está en este navegador.' }); return; }
-    S = st; S.profile.id = id; localSave(); mapScrolled = false;
-    closeGate(); setTab('map'); renderChips(); toast(`¡Hola de nuevo, ${S.profile.name}!`);
+    S = st; S.profile.id = id; localSave();
+    closeGate(); setTab('home'); renderChips(); toast(`¡Hola de nuevo, ${S.profile.name}!`);
   },
   remove(id) { try { localStorage.removeItem(pslot(id)); } catch (e) { /* nada */ } this.saveList(this.list().filter(p => p.id !== id)); },
 };
@@ -3852,7 +3809,7 @@ function askLogout() {
 }
 async function logout() {
   try { if (Auth.fb) await Auth.fb.auth().signOut(); } catch (e) { /* sin conexión: se cierra igual en este navegador */ }
-  cloud = null; Auth.user = null; S = defaultState(); localSave(); mapScrolled = false;
+  cloud = null; Auth.user = null; S = defaultState(); localSave();
   PLUS = null; try { localStorage.removeItem(PLUS_KEY); } catch (e) { /* sin almacenamiento */ }
   gate('welcome', { info: 'Cerraste sesión. Tu progreso quedó guardado en tu cuenta.' });
 }
@@ -3997,7 +3954,7 @@ function saveProfile(name, platform, chessUser, level) {
   if (!S.account) S.account = { provider: 'local' };
   save();
   const wasEdit = gateState.edit;
-  closeGate(); mapScrolled = false;
+  closeGate();
   if (wasEdit) { refreshAll(); toast('Perfil guardado.'); return; }
   setTab('map');
   if (!S.profile.tutorialDone) setTimeout(startTour, 350);
@@ -4012,18 +3969,19 @@ function tourSteps() {
     { sel: '.plan', title: 'Tu plan de hoy', text: 'Cada día te preparo tres o cuatro tareas cortas según lo que más te ayuda. Complétalas para mantener tu racha y cumplir tu meta de la semana.', mood: 'point', emote: 'sparkle' },
     { sel: '.daily', title: 'Reto diario', text: 'Cinco puzzles al día, los mismos para todos. No gasta vidas y al terminar puedes compartir tu resultado.', mood: 'point', emote: 'sparkle' },
     gated ? null : { sel: '.inf-card', title: 'Modo infinito', text: 'Puzzles sin fin de todos los mundos, cada vez más difíciles. Tienes tres corazones y no gasta tus vidas. ¿Hasta qué nivel llegas?', mood: 'happy', emote: 'sparkle' },
-    { sel: '.world-banner', title: 'Mundos', text: 'Cada mundo entrena un tipo de táctica. Toca "Ver lección" para aprender el patrón antes de jugar.', mood: 'think', prop: 'glasses', emote: 'idea' },
+    { sel: '.map-idx', tab: 'map', title: 'El mapa', text: 'Aquí están los ocho mundos. Toca uno para ir directo. El mapa siempre se abre en tu nivel.', mood: 'point', emote: 'sparkle' },
+    { sel: '.world-banner:not(.go-card)', tab: 'map', title: 'Mundos', text: 'Cada mundo entrena un tipo de táctica. Toca "Ver lección" para aprender el patrón antes de jugar.', mood: 'think', prop: 'glasses', emote: 'idea' },
     gated
-      ? { sel: '.school-cta', title: 'Primero, lo básico', text: 'Los mundos de táctica se abren cuando sepas mover las piezas. Para eso está mi escuela: empezamos desde cero, sin prisa.', mood: 'point', emote: 'exclaim' }
-      : { sel: '.node.current', title: 'Niveles', text: 'Cada intento son 5 puzzles. Pasas con 4 puntos y ganas 3 estrellas con 5 de 5 sin pistas. Si repites, te tocan puzzles nuevos. Cada puzzle fallado cuesta una vida, igual que salir a la mitad; se recuperan cada 30 minutos.', mood: 'point', emote: 'exclaim' },
+      ? { sel: '#view-map .school-cta', tab: 'map', title: 'Primero, lo básico', text: 'Los mundos de táctica se abren cuando sepas mover las piezas. Para eso está mi escuela: empezamos desde cero, sin prisa.', mood: 'point', emote: 'exclaim' }
+      : { sel: '.node.current', tab: 'map', title: 'Niveles', text: 'Cada intento son 5 puzzles. Pasas con 4 puntos y ganas 3 estrellas con 5 de 5 sin pistas. Si repites, te tocan puzzles nuevos. Cada puzzle fallado cuesta una vida, igual que salir a la mitad; se recuperan cada 30 minutos.', mood: 'point', emote: 'exclaim' },
     { sel: '.rank-chip', fixed: true, title: 'Tu rango', text: 'Tu pieza asciende de Peón a Rey juntando rating táctico y mundos completados. Para Rey necesitas 1500 y todos los niveles con 3 estrellas. El rango nunca baja.', mood: 'cheer', prop: 'crown', emote: 'sparkle' },
     { sel: '.tab[data-tab="school"]', fixed: true, title: 'Mi escuela', text: 'Aquí te enseño de todo: desde mover las piezas hasta aperturas, finales y planes, con prácticas contra mí. Cada bloque te da un título.', mood: 'happy', prop: 'glasses', emote: 'idea' },
     { sel: '.tab[data-tab="arena"]', fixed: true, title: 'Juega contra mí', text: 'Partidas completas contra mí en 8 niveles, con o sin reloj: puedes deshacer y pedirme pistas. También hay repertorio, visión de tablero y retos para tus amigos.', mood: 'cheer', emote: 'heart' },
     { sel: '.tab[data-tab="analyze"]', fixed: true, title: 'Analiza tus partidas', text: 'Trae tus partidas de Chess.com o Lichess. Stockfish revisa cada jugada y tus errores se vuelven puzzles en "Tu entrenamiento".', mood: 'think', prop: ['glasses', 'magnifier'] },
-    { sel: '.tab[data-tab="progress"]', fixed: true, title: 'Tu progreso', text: `Aquí ves tu rango, tus temas débiles y tu cuenta. También puedes repetir este tutorial. Tocando tu foto, arriba a la derecha, apagas la música o mis consejos y cierras sesión.`, mood: 'happy', emote: 'heart' },
+    { sel: '.home-prog', title: 'Tu progreso', text: `En Inicio ves cómo vas. Al abrirlo completo están tu rango, tus temas débiles y tu cuenta. También puedes repetir este tutorial. Tocando tu foto, arriba a la derecha, apagas la música o mis consejos y cierras sesión.`, mood: 'happy', emote: 'heart' },
     gated
       ? { sel: '.tab[data-tab="school"]', fixed: true, title: '¡Listo!', text: 'Vamos a tu primera lección: el tablero. Te explico todo y luego practicas. ¡Yo te echo porras!', mood: 'cheer', prop: 'partyhat', emote: 'sparkle', cta: 'Ir a la primera lección' }
-      : { sel: '.node.current', title: '¡Listo!', text: 'Empieza por el primer nivel. Cada puzzle que resuelves te acerca al siguiente rango. ¡Yo te echo porras!', mood: 'cheer', prop: 'partyhat', emote: 'sparkle', cta: 'Jugar el primer nivel' },
+      : { sel: '.go-card', title: '¡Listo!', text: 'Empieza por el primer nivel. Cada puzzle que resuelves te acerca al siguiente rango. ¡Yo te echo porras!', mood: 'cheer', prop: 'partyhat', emote: 'sparkle', cta: 'Jugar el primer nivel' },
   ].filter(Boolean);
 }
 // Mientras el tutorial está abierto la página no se mueve: ni rueda, ni dedo, ni teclado.
@@ -4053,7 +4011,7 @@ function startTour() {
   if (tour) finishTour(false, true);
   if (document.body.classList.contains('gated')) return;
   if (session) { session = null; S.run = null; Mascot.clearNote(true); if (board) { board.setInteractive(false); board.setPick(null); } }
-  setTab('map'); window.scrollTo(0, 0);
+  setTab('home'); window.scrollTo(0, 0);
   Mascot.hide(true);
   const ov = h('div', { class: 'tour', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tutorial' });
   const hole = h('div', { class: 'tour-hole none' }), bub = h('div', { class: 'tour-bubble speech first', 'aria-live': 'polite' });
@@ -4076,7 +4034,9 @@ function startTour() {
 function tourGo(i) {
   if (!tour) return;
   tour.i = clamp(i, 0, tour.steps.length - 1);
-  const st0 = tour.steps[tour.i], el = st0.sel ? $(st0.sel) : null;
+  const st0 = tour.steps[tour.i];
+  if (!st0.fixed && currentTab !== (st0.tab || 'home')) setTab(st0.tab || 'home');
+  const el = st0.sel ? $(st0.sel) : null;
   // lo señalado queda en la parte de arriba; abajo están la mascota y su globo
   if (el && !st0.fixed) { const r = el.getBoundingClientRect(); window.scrollTo(0, window.scrollY + r.top - Math.max(76, innerHeight * 0.14)); }
   renderTourBubble();
@@ -4339,7 +4299,8 @@ function progressExtras(root) {
     onclick: () => { S.settings.board = id; save(); applyBoardTheme(); Sound.play('move'); renderProgress(); } },
     h('span', { class: 'bt-sw', style: { background: `conic-gradient(${dk} 25%, ${lt} 0 50%, ${dk} 0 75%, ${lt} 0) 0 0 / 50% 50%` } }), h('small', null, name)));
   root.append(h('p', { class: 'section-title', style: { marginTop: '22px' } }, 'Tu tablero'), h('div', { class: 'card' }, sw,
-    h('p', { class: 'muted', style: { fontSize: '13px', margin: '10px 0 0' } }, 'También puedes jugar con el teclado: Tab hasta el tablero, flechas para moverte y Enter para tomar y soltar.')));
+    h('p', { class: 'muted', style: { fontSize: '13px', margin: '10px 0 0' } }, 'También puedes jugar con el teclado: Tab hasta el tablero, flechas para moverte y Enter para tomar y soltar.')),
+    h('div', { class: 'card', style: { marginTop: '12px' } }, vistaControls(false)));
   // apoyo
   root.append(h('div', { class: 'card sp-mini' + (hasPlus() ? ' on' : ''), style: { marginTop: '22px' } }, icon('i-crown', 'sp-mini-ic'),
     h('div', null, h('strong', null, hasPlus() ? 'Tienes el Pase de apoyo' : 'Pase de apoyo'), h('div', { class: 'muted', style: { fontSize: '14px' } }, hasPlus() ? 'Vidas sin límite. ¡Gracias por apoyar!' : 'Vidas sin límite y apoyas a que la app siga gratis.')),
@@ -4378,9 +4339,10 @@ const quitRun = S.run && S.run.dev === devId() && Date.now() - S.run.at < 12 * 3
 if (S.run) { S.run = null; if (quitRun) spendLife(true); else localSave(); }
 booted = true;
 applyBoardTheme();
-document.documentElement.dataset.place = 'mapa';
+applyVista();
+document.documentElement.dataset.place = 'inicio';
 renderChips();
-renderMap(true);
+renderHome();
 initAccount();
 if (quitRun && S.profile) setTimeout(() => { if (!session && !hasPlus()) Mascot.say(karenLine('quitLevel', { n: S.lives }), { mood: 'worry', emote: 'sweat', gap: 0, force: Mascot.enabled() }) || toast('Saliste a mitad de un nivel: perdiste una vida.'); }, 1400);
 // enlace de un reto entre amigos (#reto=…)
@@ -4389,7 +4351,7 @@ registerSW();
 const prevVisit = S.lastVisit || 0;
 if (S.profile) { S.lastVisit = Date.now(); localSave(); }
 setTimeout(() => {
-  if (!S.profile || !S.profile.tutorialDone || S.mascotDay === todayStr() || session || tour || Music.view !== 'map') return;
+  if (!S.profile || !S.profile.tutorialDone || S.mascotDay === todayStr() || session || tour || !['home', 'map'].includes(Music.view)) return;
   if (Mascot.react('greet', { prevVisit })) { S.mascotDay = todayStr(); save(); }
 }, 2600);
 console.info('De Peón a Rey ' + APP_VERSION);

@@ -455,7 +455,7 @@ label.field, div.field { display: flex; flex-direction: column; gap: 7px; font-w
 .k-say { position: relative; flex: 1; min-width: 0; padding: 14px 30px 10px 14px; font-size: 15px; line-height: 1.4; margin-bottom: 4px; }
 .k-say p { margin: 2px 0 0; }
 .result .k-note { margin: 0 auto 16px; }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
   body.in-play .topbar { display: none; }
   body.in-play .app { max-width: 1120px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   #view-play { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto auto auto 1fr; grid-template-areas: "board head" "board pips" "board status" "board note" "board actions" "board ."; column-gap: 24px; align-items: start; padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
@@ -1096,7 +1096,7 @@ body.in-lesson #view-lesson { padding-top: calc(10px + env(safe-area-inset-top, 
 @media (max-height: 700px) and (max-width: 899px) { .ls-grid { --ls-rest: 318px; } .ls-karen { min-height: 126px; } .ls-karen .kf { width: 74px; height: 121px; } .ls-say { font-size: 14px; } }
 @media (max-height: 600px) and (max-width: 899px) and (orientation: portrait) { .ls-grid { --ls-rest: 290px; } .ls-karen { min-height: 102px; } .ls-karen .kf { width: 58px; height: 95px; } .ls-say { padding: 12px 14px 10px; } }
 /* teléfono acostado: Karen y los botones a la izquierda, el tablero a la derecha con todo el alto */
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
   body.in-lesson #view-lesson { padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
   body.in-lesson .app { max-width: 1120px; }
   .ls-head, .ls-grid, .ls-result { max-width: none; }
@@ -1383,7 +1383,7 @@ button.dstep:not(:disabled):active .dbar { transform: translateY(2px); }
   background: rgba(255, 255, 255, .1); color: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
 @media (min-width: 600px) { .dc-say { min-height: 96px; } }
 /* teléfono acostado: Karen a la izquierda y el diálogo a la derecha */
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
   .dcine { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); grid-template-rows: 1fr auto auto auto 1fr; grid-template-areas: "stage ." "stage say" "stage ladder" "stage acts" "stage ."; column-gap: 18px; row-gap: 8px; }
   .dc-say { min-height: 90px; font-size: 15px; padding: 14px 14px 10px; }
   .dc-say::before { left: -13px; top: auto; bottom: 26px; border-top: 0; border-bottom: 3px solid #1b1424; border-radius: 0 0 0 4px; }
@@ -1427,7 +1427,7 @@ body.in-duel #view-duel { padding-top: calc(10px + env(safe-area-inset-top, 0px)
 @media (max-height: 760px) and (min-width: 900px) { #view-duel.du-game .ls-grid { --ls-rest: 160px; } }
 @media (max-height: 700px) and (max-width: 899px) { #view-duel.du-game .ls-grid { --ls-rest: 346px; } }
 @media (max-height: 600px) and (max-width: 899px) and (orientation: portrait) { #view-duel.du-game .ls-grid { --ls-rest: 318px; } }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
   body.in-duel #view-duel { padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
   #view-duel.du-game .ls-grid { --ls-rest: 126px; }
   .du-mat { margin-top: 4px; min-height: 18px; }
@@ -1707,7 +1707,7 @@ body.in-game #view-game { padding-top: calc(10px + env(safe-area-inset-top, 0px)
 .pl-game.timed .ls-grid { --ls-rest: 440px; }
 @media (max-height: 700px) and (max-width: 899px) { .pl-game.timed .ls-grid { --ls-rest: 400px; } }
 @media (min-width: 900px) { .pl-game.timed .ls-grid { --ls-rest: 230px; } .pl-game .ls-acts { grid-template-columns: 1fr 1fr; } .pl-game .ls-acts > .btn { flex-direction: row; gap: 8px; min-height: 46px; font-size: 15px; } }
-@media (orientation: landscape) and (max-height: 600px) { .pl-game.timed .ls-grid { --ls-rest: 190px; } .pl-clock { margin: 3px 0; padding: 3px 10px; } .pl-clock b { font-size: 16px; } }
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) { .pl-game.timed .ls-grid { --ls-rest: 190px; } .pl-clock { margin: 3px 0; padding: 3px 10px; } .pl-clock b { font-size: 16px; } }
 .pl-game .du-mat { margin-top: 4px; }
 /* visión de tablero */
 .vis-wrap { max-width: 520px; margin: 0 auto; }
@@ -1800,19 +1800,21 @@ body.in-game #view-game { padding-top: calc(10px + env(safe-area-inset-top, 0px)
    v2.11 — el trazo de Karen en toda la app: tinta, papel y letra de plumón; y cada pestaña es un lugar distinto
    ===================================================================================================================== */
 /* ---------- lugares: color de papel y dibujo de fondo de cada pestaña (assets/fondos, dibujados con tools/make_fondos.py) */
-:root { --p-mapa: #dcebcb; --p-mapa-d: #5f8a4a; --p-escuela: #f4f2f8; --p-jugar: #f3d28f; --p-jugar-d: #d9a045; --p-analizar: #cfe2f2; --p-analizar-d: #4f83ad; --p-progreso: #f3cfdc; --p-progreso-d: #c0607f;
+:root { --p-inicio: #ddd2f4; --p-inicio-d: #8465c4; --p-mapa: #dcebcb; --p-mapa-d: #5f8a4a; --p-escuela: #f4f2f8; --p-jugar: #f3d28f; --p-jugar-d: #d9a045; --p-analizar: #cfe2f2; --p-analizar-d: #4f83ad; --p-progreso: #f3cfdc; --p-progreso-d: #c0607f;
   --muted: #544b6b; --hard: #1b1424; --wob: 15px 19px 14px 20px / 19px 14px 20px 15px; --wob-s: 11px 14px 10px 13px / 13px 10px 14px 11px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --p-mapa: #14241a; --p-mapa-d: #5f9a68; --p-escuela: #17111f; --p-jugar: #2b1c0e; --p-jugar-d: #5b3c18; --p-analizar: #0f2031; --p-analizar-d: #4e86b3; --p-progreso: #2b1220; --p-progreso-d: #a8557a;
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --p-inicio: #211837; --p-inicio-d: #7c62b8; --p-mapa: #14241a; --p-mapa-d: #5f9a68; --p-escuela: #17111f; --p-jugar: #2b1c0e; --p-jugar-d: #5b3c18; --p-analizar: #0f2031; --p-analizar-d: #4e86b3; --p-progreso: #2b1220; --p-progreso-d: #a8557a;
   --muted: #b5adca; --hard: #05030a; --k-ink: #d9d0ea; --line: #4a3f66; } }
-:root[data-theme="dark"] { --p-mapa: #14241a; --p-mapa-d: #5f9a68; --p-escuela: #17111f; --p-jugar: #2b1c0e; --p-jugar-d: #5b3c18; --p-analizar: #0f2031; --p-analizar-d: #4e86b3; --p-progreso: #2b1220; --p-progreso-d: #a8557a;
+:root[data-theme="dark"] { --p-inicio: #211837; --p-inicio-d: #7c62b8; --p-mapa: #14241a; --p-mapa-d: #5f9a68; --p-escuela: #17111f; --p-jugar: #2b1c0e; --p-jugar-d: #5b3c18; --p-analizar: #0f2031; --p-analizar-d: #4e86b3; --p-progreso: #2b1220; --p-progreso-d: #a8557a;
   --muted: #b5adca; --hard: #05030a; --k-ink: #d9d0ea; --line: #4a3f66; }
 html:root { transition: background-color .45s; }
+html:root[data-place="inicio"] { --bg: var(--p-inicio); --pat: var(--p-inicio-d); }
 html:root[data-place="mapa"] { --bg: var(--p-mapa); --pat: var(--p-mapa-d); }
 html:root[data-place="escuela"] { --bg: var(--p-escuela); }
 html:root[data-place="jugar"] { --bg: var(--p-jugar); --pat: var(--p-jugar-d); }
 html:root[data-place="analizar"] { --bg: var(--p-analizar); --pat: var(--p-analizar-d); }
 html:root[data-place="progreso"] { --bg: var(--p-progreso); --pat: var(--p-progreso-d); }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--pat, transparent); opacity: .34; }
+html[data-place="inicio"] body::before { opacity: .42; -webkit-mask: url("fondos/inicio.svg") 0 0 / 420px; mask: url("fondos/inicio.svg") 0 0 / 420px; }
 html[data-place="mapa"] body::before { -webkit-mask: url("fondos/mapa.svg") 0 0 / 520px; mask: url("fondos/mapa.svg") 0 0 / 520px; }
 html[data-place="jugar"] body::before { opacity: .5; -webkit-mask: url("fondos/jugar.svg") 0 0 / 272px; mask: url("fondos/jugar.svg") 0 0 / 272px; }
 html[data-place="analizar"] body::before { opacity: .5; -webkit-mask: url("fondos/analizar.svg") 0 0 / 480px; mask: url("fondos/analizar.svg") 0 0 / 480px; }
@@ -1909,7 +1911,7 @@ input[type="text"], input[type="email"], input[type="password"], textarea, selec
   .app.live .lv-karen { grid-area: k; } .app.live .lv-stage { grid-area: b; } .app.live .lv-notes { grid-area: n; align-self: start; }
   .app.live .lv-bh { width: min(560px, calc(100svh - 210px)); } .app.live .lv-sheet { height: max(112px, calc(100svh - 520px)); }
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
   .app.live { max-width: 900px; } .app.live .lv { max-width: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; grid-template-areas: "b k" "b n"; grid-template-rows: auto 1fr; }
   .app.live .lv-karen { grid-area: k; } .app.live .lv-stage { grid-area: b; } .app.live .lv-notes { grid-area: n; align-self: start; } .app.live .lv-bh { width: max(170px, calc(100svh - 214px)); } .app.live .lv-sheet { height: 56px; margin-top: 0; } .app.live .lv-karen .dg-fig { width: 84px; } .app.live .dg-say { min-height: 70px; padding: 12px; }
 }
@@ -2001,7 +2003,7 @@ body.in-play, body.in-lesson { --tabbar: 0px; }
   .pl-game .ls-grid { --ls-rest: 276px; } .pl-game.timed .ls-grid { --ls-rest: 372px; }
 }
 /* ---------- teléfono acostado: el tablero siempre completo, con los controles a un lado */
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
   .ls-head { padding-bottom: 12px; }
   .ls-info { display: none; }
   .ls-grid { --ls-rest: 78px; } .pl-game .ls-grid { --ls-rest: 104px; }
@@ -2031,7 +2033,7 @@ body.in-play, body.in-lesson { --tabbar: 0px; }
 }
 
 /* ---------- computadora: cada pestaña usa el ancho */
-@media (min-width: 1024px) and (min-height: 601px) {
+@media (min-width: 1024px) {
   :root { --tabbar: 0px; }
   .app, .app.wide { --padL: 28px; --padR: 28px; max-width: 1240px; padding-bottom: 48px; }
   /* las pestañas suben a la barra, en medio */
@@ -2149,7 +2151,7 @@ body.in-play, body.in-lesson { --tabbar: 0px; }
 
   /* ---------- puzzles */
   body.in-play .app { max-width: 1240px; }
-  #view-play { min-height: calc(100svh - 124px); grid-template-columns: auto minmax(300px, 420px); column-gap: 48px; align-content: center; }
+  #view-play { min-height: calc(100svh - 138px); grid-template-columns: auto minmax(300px, 420px); column-gap: 48px; align-content: center; }
   #view-play .board-wrap { width: min(720px, 56vw, max(340px, calc(100svh - 146px))); max-width: none; }
   #view-play .play-head .t h2 { font-size: 34px; } #view-play .status { margin-top: 18px; } #view-play .status .msg strong { font-size: 27px; } #view-play .status .msg span { font-size: 17px; }
   #view-play .pips { margin-bottom: 8px; } #view-play .play-actions { margin-top: 26px; } #view-play .play-actions .btn { min-height: 54px; font-size: 17px; }
@@ -2165,23 +2167,217 @@ body.in-play, body.in-lesson { --tabbar: 0px; }
   .app.live .lv-sheet { height: max(112px, calc(100svh - 500px)); } .app.live .lv-karen .dg-fig { width: 150px; }
   .modal-card { width: min(460px, 100%); padding: 30px; }
 }
-@media (min-width: 1024px) and (max-width: 1279px) and (min-height: 601px) {
+@media (min-width: 1024px) and (max-width: 1279px) {
   .brand > span:not(.brand-mark) { display: none; }
   .tabbar { left: 78px; width: 540px; transform: none; }
   .cols-map, .cols-school { grid-template-columns: 350px minmax(0, 1fr); gap: 0 28px; }
 }
 /* pantallas grandes: tres columnas donde hay qué poner */
-@media (min-width: 1440px) and (min-height: 601px) {
+@media (min-width: 1440px) {
   .app, .app.wide, .app.live, body.in-play .app, body.in-lesson .app { max-width: 1360px; }
   .cols-map, .cols-school { grid-template-columns: 420px minmax(0, 1fr); gap: 0 44px; }
   .cols-prog { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
   .cols-prog > .c0 { grid-area: 1 / 1 / 3 / 2; } .cols-prog > .c1 { grid-area: 1 / 2 / 3 / 3; } .cols-prog > .c2 { grid-area: 1 / 3; } .cols-prog > .c4 { grid-area: 2 / 3; }
   .cols-prog .ach-grid { grid-template-columns: repeat(10, 1fr); }
 }
-@media (orientation: landscape) and (max-height: 600px) { .pips.inf { gap: 8px; } .pips.inf .pip { width: 20px; } .inf-count, .streak { min-width: 40px; } }
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) { .pips.inf { gap: 8px; } .pips.inf .pip { width: 20px; } .inf-count, .streak { min-width: 40px; } }
 /* jugando en horizontal, el aviso de logro va abajo del lado de los controles: nunca sobre el tablero */
-@media (min-width: 900px), (orientation: landscape) and (max-height: 600px) {
+@media (min-width: 900px), (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
   body.in-lesson .ach-pop, body.in-play .ach-pop { top: auto; bottom: 16px; width: 330px; left: 185px; }
   body.in-play .ach-pop { left: auto; right: 16px; transform: none; animation: none; }
   .app.live .lv-stage { align-self: start; }
 }
+
+/* =====================================================================================================================
+   v2.13 — Inicio separado del mapa, y la Vista: cada quien acomoda su pantalla
+   ===================================================================================================================== */
+/* ---------- Inicio */
+.home-hi { font-size: 28px; font-weight: 800; margin-bottom: 14px; overflow-wrap: anywhere; }
+.go-card { margin-bottom: 18px; }
+.go-card .btn.go { background: #fff; color: #1b1424; border-color: #1b1424; padding-inline: 22px; }
+.go-card .btn.go:hover { background: #f1ecfb; }
+.go-card:not(:has(.wb-bar)) { padding-bottom: 18px; }
+.home-prog { box-shadow: 4px 5px 0 var(--hard); display: flex; flex-direction: column; gap: 12px; }
+.home-prog p { margin: 0; font-size: 14px; }
+.hp-top { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: center; }
+.hp-top .piece { width: 76px; height: 76px; border-radius: 20px; display: grid; place-items: center; background: conic-gradient(var(--sq-dark) 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 / 38px 38px; border: 2.5px solid var(--k-ink); }
+.hp-top .big-pc { width: 58px; height: 58px; }
+.hp-top h3 { font-size: 25px; font-weight: 800; margin: 0 0 6px; }
+.hp-top .track { height: 13px; border: 2px solid var(--k-ink); border-radius: 99px; background: var(--surface); overflow: hidden; } .hp-top .fill { height: 100%; background: var(--brass); }
+.hp-kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hp-kpi b { display: block; font: 800 25px/1.1 var(--f-display); font-variant-numeric: tabular-nums; } .hp-kpi span { font-size: 13px; color: var(--muted); }
+.hp-school { display: flex; align-items: center; gap: 10px; } .hp-pc { width: 26px; height: 26px; flex: none; }
+.prog-head { padding-bottom: 16px; } .prog-head h2 { font-size: 28px; font-weight: 800; }
+.cols-home .c2 { margin-top: 26px; }
+/* ---------- índice de mundos */
+.map-idx .section-title { display: none; }
+.mi-list { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(var(--padR) * -1) 0 calc(var(--padL) * -1); padding: 2px var(--padR) 8px var(--padL); scrollbar-width: none; }
+.mi-list::-webkit-scrollbar { display: none; }
+.mi { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 12px 5px 6px; border: 2.5px solid var(--k-ink); border-radius: var(--wob-s); background: var(--surface); cursor: pointer; text-align: left; }
+.mi strong { font-family: var(--f-display); font-size: 15px; white-space: nowrap; }
+.mi small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mi-pc { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--wc); color: #fff; flex: none; } .mi-svg { width: 25px; height: 25px; } .mi-pc > svg:not(.mi-svg) { width: 17px; height: 17px; }
+.mi-bar { display: none; }
+.mi.cur { background: var(--wc); color: #fff; } .mi.cur small { color: #fff; } .mi.cur .mi-pc { background: rgba(255, 255, 255, .22); }
+.mi.locked .mi-pc { background: var(--surface-2); color: var(--muted); } .mi.locked strong { color: var(--muted); }
+.cols-map > .col + .col { margin-top: 14px; }
+.world-banner { scroll-margin-top: 78px; } .world { scroll-margin-top: 78px; }
+/* ---------- menú de Vista */
+.vm { display: flex; flex-direction: column; gap: 14px; } .vmenu .vm { padding: 12px; }
+.vm-row { display: flex; flex-direction: column; gap: 7px; } .vm-row strong { font-size: 15px; }
+.vm-row .seg { display: grid; grid-auto-columns: 1fr; width: 100%; } .vm-row .seg button { padding: 8px 6px; }
+.vm p { margin: 0; font-size: 13px; line-height: 1.4; }
+.vm-row.vm-pc { display: none; }
+.vmenu { width: min(330px, calc(100vw - 24px)); border: 2.5px solid var(--k-ink); border-radius: var(--wob); box-shadow: 5px 6px 0 var(--hard); }
+.card .vm { max-width: 420px; }
+.mv-list { display: none; }
+/* ---------- Karen compacta u oculta. En la Escuela y el repertorio ella guía: se quita el dibujo y el texto se queda completo */
+.ls-grid > *, .ls-say { min-width: 0; }
+html:not([data-vk="full"]) :is(.ls-grid .kf, .rep-note .k-face, .az-coach .k-face) { display: none; }
+html:not([data-vk="full"]) .ls-grid .ls-karen { min-height: 0; padding-top: 14px; }
+html:not([data-vk="full"]) .rep-note { margin-top: 6px; }
+html:not([data-vk="full"]) :is(.ls-grid .ls-say, .rep-note .k-say) { padding: 14px 14px 10px; margin: 0; min-height: 0; }
+html:not([data-vk="full"]) :is(.ls-grid .ls-say, .rep-note .k-say) p { margin: 0; min-height: 0; }
+html:not([data-vk="full"]) :is(.ls-grid .ls-say, .rep-note .k-say, .az-coach .k-say)::before { display: none; }
+/* en las partidas y el análisis: compacta es un renglón que se abre al tocarlo; oculta, nada */
+[data-vk="mini"] body:is(.in-game, .in-duel) .ls-grid .ls-say, [data-vk="mini"] .az-coach .k-say { padding-right: 40px; cursor: pointer; }
+[data-vk="mini"] :is(body:is(.in-game, .in-duel) .ls-grid .ls-say, .az-coach .k-say)::after { content: ""; position: absolute; right: 16px; top: 50%; width: 9px; height: 9px; margin-top: -7px; border: solid #1b1424; border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform .2s; }
+[data-vk="mini"] :is(body:is(.in-game, .in-duel) .ls-grid .ls-say, .az-coach .k-say).open::after { transform: translateY(5px) rotate(225deg); }
+[data-vk="mini"] :is(body:is(.in-game, .in-duel) .ls-grid .ls-say, .az-coach .k-say):not(.open) :is(p, .ty-ghost, .ty-text) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-vk="mini"] .az-coach .k-say:not(.open) :is(.az-line, .az-acts) { display: none; }
+[data-vk="off"] body:is(.in-game, .in-duel) .ls-grid .ls-karen { display: none; }
+[data-vk="off"] .az-coach .k-say :is(p, .m-name) { display: none; }
+[data-vk="off"] .az-coach .k-say { padding: 12px 14px; min-height: 0; }
+/* el tablero de la partida aprovecha el alto que deja Karen */
+@media (max-width: 899px) and (orientation: portrait) {
+  html[data-vk="mini"] .pl-game .ls-grid { --ls-rest: 276px; } html[data-vk="mini"] .pl-game.timed .ls-grid { --ls-rest: 380px; }
+  html[data-vk="off"] .pl-game .ls-grid { --ls-rest: 216px; } html[data-vk="off"] .pl-game.timed .ls-grid { --ls-rest: 320px; }
+}
+
+/* ---------- computadora */
+@media (min-width: 1024px) {
+  .vm-row.vm-pc { display: flex; }
+  .home-hi, .prog-head h2 { font-size: 36px; } .home-hi { margin-bottom: 18px; }
+  .prog-head .icon-btn { width: 48px; height: 48px; }
+  .cols-home { grid-template-columns: 1.25fr 1fr; gap: 28px 32px; } .cols-home .c2 { margin-top: 0; }
+  .cols-home .c0 { grid-row: 1 / 3; } .cols-home .daily { margin-bottom: 18px; } .cols-home .inf-card { margin: 0 0 24px; } .cols-home .plan { margin-bottom: 0; } .cols-home .train { margin-bottom: 0; }
+  .go-card { padding: 22px 26px 0; } .go-card .btn { min-height: 50px; font-size: 16px; }
+  .hp-kpi b { font-size: 29px; }
+  /* el índice acompaña al bajar por el mapa */
+  .cols-map { grid-template-columns: 300px minmax(0, 1fr); }
+  .cols-map > .col + .col { margin-top: 0; }
+  .map-idx .section-title { display: block; font-size: 21px; font-weight: 800; }
+  .mi-list { flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 9px; }
+  .mi { padding: 7px 14px 7px 8px; gap: 12px; } .mi-pc { width: 38px; height: 38px; } .mi-svg { width: 32px; height: 32px; }
+  .mi-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .mi strong { font-size: 16px; }
+  .mi-bar { display: block; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 16%, transparent); overflow: hidden; } .mi-bar i { display: block; height: 100%; background: var(--wc); border-radius: inherit; }
+  .mi.cur .mi-bar { background: rgba(255, 255, 255, .3); } .mi.cur .mi-bar i { background: #fff; }
+
+  /* jugadas de la partida */
+  .mv-list { grid-area: moves; display: block; min-height: 0; max-height: 236px; overflow-y: auto; padding: 8px 6px; border: 2.5px solid var(--k-ink); border-radius: var(--wob-s); background: var(--surface); font-weight: 700; scrollbar-width: thin; }
+  .mv-list p { margin: 4px 8px; font-size: 14px; font-weight: 400; }
+  .mv-list ol { list-style: none; margin: 0; padding: 0; } .mv-list li { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; } .mv-list li span { padding: 3px 8px; border-radius: 7px; } .mv-list .n { color: var(--muted); font: 500 13px var(--f-mono); } .mv-list .now { background: var(--k-ink); color: var(--surface); }
+
+  /* --side: lo que miden las columnas de los lados. El tablero crece hasta donde lo dejen el alto y el ancho */
+  body.in-lesson .app, body.in-play .app { --max: 720px; }
+  html[data-vs="big"] body.in-lesson .app, html[data-vs="big"] body.in-play .app { --max: 960px; max-width: 1640px; }
+  .ls-stage { width: min(var(--max), 56vw, max(300px, calc(100svh - var(--ls-rest)))); }
+  .rep-wrap .ls-stage, .vis-board { width: min(var(--max), 56vw, max(300px, calc(100svh - 150px))); }
+  #view-play .board-wrap { width: min(var(--max), 56vw, max(300px, calc(100svh - 146px))); }
+  .ls-grid { grid-template-areas: "karen stage" "acts stage" "moves stage"; grid-template-rows: auto auto 1fr; }
+  .ls-karen .kf { height: clamp(130px, calc(100svh - 470px), 421px); width: auto; aspect-ratio: 128 / 337; }
+  .ls-karen { min-height: 0; padding-top: 14px; } .ls-karen .ls-say { margin-top: 24px; }
+
+  /* tablero a la izquierda */
+  [data-vb="left"] .ls-grid { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "stage karen" "stage acts" "stage moves"; }
+  [data-vb="left"] :is(.rep-wrap, .vis-wrap) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "stage side" "stage acts"; }
+  /* tablero a la derecha (los puzzles y el análisis nacen con el tablero a la izquierda) */
+  [data-vb="right"] #view-play { grid-template-columns: minmax(300px, 420px) auto; grid-template-areas: "head board" "pips board" "status board" "note board" "actions board" ". board"; }
+  [data-vb="right"] .az-grid { grid-template-columns: minmax(0, 1fr) minmax(0, min(620px, 50vw, max(340px, calc(100svh - 316px)))); grid-template-areas: "coach left" "right left"; }
+
+  /* tamaño grande: el título se va a la columna de al lado y el tablero toma todo el alto */
+  [data-vs="big"] :is(#view-lesson, #view-game, #view-duel):not([hidden]):has(> :is(.ls-grid, .rep-wrap, .vis-wrap)) { display: grid; align-content: safe center; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; row-gap: 16px; grid-template-areas: "head stage" "karen stage" "acts stage" "moves stage"; grid-template-rows: auto auto auto 1fr; align-items: start; }
+  [data-vs="big"] :is(#view-lesson, #view-game, #view-duel) > :is(.ls-grid, .rep-wrap, .vis-wrap) { display: contents; }
+  [data-vs="big"] .ls-head:has(+ :is(.ls-grid, .rep-wrap, .vis-wrap)) { grid-area: head; align-self: start; padding: 0; flex-wrap: wrap; } [data-vs="big"] .ls-head:has(+ :is(.ls-grid, .rep-wrap, .vis-wrap)) .t { flex: 1 0 100%; order: 2; }
+  [data-vs="big"] .ls-head .vista-btn { margin-left: auto; } [data-vs="big"] .ls-head .icon-btn:not(:first-child) + .vista-btn { margin-left: 0; } [data-vs="big"] .ls-head .icon-btn:nth-last-child(2):not(:first-child) { margin-left: auto; }
+  [data-vs="big"] :is(.rep-side, .vis-side) { grid-area: karen; } [data-vs="big"] .ls-stage { align-self: center; }
+  [data-vs="big"][data-vb="left"] :is(#view-lesson, #view-game, #view-duel):not([hidden]):has(> :is(.ls-grid, .rep-wrap, .vis-wrap)) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "stage head" "stage karen" "stage acts" "stage moves"; }
+  [data-vs="big"] .ls-grid { --ls-rest: 44px; } html[data-vs="big"] body .pl-game .ls-grid, html[data-vs="big"] #view-duel.du-game .ls-grid { --ls-rest: 112px; } html[data-vs="big"] body .pl-game.timed .ls-grid { --ls-rest: 230px; }
+  [data-vs="big"] :is(.rep-wrap .ls-stage, .vis-board) { width: min(var(--max), 60vw, calc(100svh - 48px)); }
+  [data-vs="big"] .ls-stage { width: min(var(--max), 60vw, max(300px, calc(100svh - var(--ls-rest)))); }
+  [data-vs="big"] #view-play .board-wrap { width: min(var(--max), 60vw, calc(100svh - 134px)); } [data-vs="big"] #view-play { min-height: calc(100svh - 150px); padding-top: 14px; }
+  [data-vs="big"] .ls-tl { flex-direction: column; gap: 0; } [data-vs="big"] .ls-tl :is(h2, span) { max-width: 100%; }
+  [data-vs="big"] .az-grid { grid-template-columns: minmax(0, min(820px, 56vw, max(340px, calc(100svh - 270px)))) minmax(0, 1fr); }
+  [data-vs="big"][data-vb="right"] .az-grid { grid-template-columns: minmax(0, 1fr) minmax(0, min(820px, 56vw, max(340px, calc(100svh - 270px)))); }
+}
+/* tablero en medio: Karen de un lado, los botones y las jugadas del otro. Necesita lugar para tres columnas */
+@media (min-width: 1160px) {
+  [data-vb="center"] body.in-lesson .app, [data-vb="center"] body.in-play .app { --side: 230px; }
+  [data-vb="center"] :is(.ls-grid, .rep-wrap, .vis-wrap) { grid-template-columns: minmax(230px, 1fr) auto minmax(230px, 1fr); column-gap: 36px; }
+  [data-vb="center"] .ls-grid { grid-template-areas: "karen stage acts" "karen stage moves"; grid-template-rows: auto 1fr; }
+  [data-vb="center"] :is(.rep-wrap, .vis-wrap) { grid-template-areas: "side stage acts"; grid-template-rows: 1fr; }
+  [data-vb="center"] .ls-stage, [data-vb="center"] .rep-wrap .ls-stage, [data-vb="center"] .vis-board { width: min(var(--max), calc(100vw - 600px), max(300px, calc(100svh - var(--ls-rest, 150px)))); }
+  [data-vb="center"] .ls-karen { flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 30px; }
+  [data-vb="center"] .ls-karen .ls-say { flex: none; width: 100%; margin: 0; font-size: 17px; }
+  [data-vb="center"] .ls-grid .ls-say::before { left: 50%; margin-left: -10px; bottom: -13px; top: auto; border-left: 0; border-right: 3px solid #1b1424; }
+  [data-vb="center"] .rep-note { flex-direction: column-reverse; align-items: center; gap: 26px; } [data-vb="center"] .rep-note .k-say { flex: none; width: 100%; }
+  [data-vb="center"] .rep-note .k-say::before { left: 50%; margin-left: -10px; bottom: -13px; top: auto; border-left: 0; border-right: 3px solid #1b1424; }
+  [data-vb="center"] .ls-acts { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); padding-top: 14px; }
+  [data-vb="center"] .rep-wrap .ls-acts { padding-top: 14px; flex-direction: column; } [data-vb="center"] .rep-wrap .ls-acts > .btn { flex: none; }
+  [data-vb="center"] .vis-go { padding-top: 14px; } [data-vb="center"] .vis-hud { flex-direction: column; align-items: flex-start; gap: 18px; } [data-vb="center"] .vis-target { text-align: left; padding: 0; } [data-vb="center"] .vis-target.big { font-size: 96px; }
+  [data-vb="center"] .vis-opts .seg { grid-auto-flow: row; width: 100%; } [data-vb="center"] .vis-opts .seg button + button { border-left: 0; border-top: 2px solid var(--k-ink); }
+  /* puzzles */
+  [data-vb="center"] #view-play { grid-template-columns: minmax(230px, 1fr) auto minmax(230px, 1fr); column-gap: 36px; grid-template-areas: "head board actions" "pips board actions" "status board actions" "note board actions" ". board actions"; grid-template-rows: auto auto auto auto 1fr; }
+  [data-vb="center"] #view-play .board-wrap { width: min(var(--max), calc(100vw - 600px), max(300px, calc(100svh - 146px))); }
+  [data-vb="center"] #view-play .play-actions { margin: 6px 0 0; flex-direction: column; align-items: stretch; align-self: start; } [data-vb="center"] #view-play .play-actions .btn { flex: none; }
+  [data-vb="center"] #view-play .play-head { flex-wrap: wrap; } [data-vb="center"] #view-play .play-head .t { flex: 1 0 60%; } [data-vb="center"] #view-play .play-head .t h2 { font-size: 28px; white-space: normal; }
+  [data-vs="big"][data-vb="center"] :is(#view-lesson, #view-game, #view-duel):not([hidden]):has(> :is(.ls-grid, .rep-wrap, .vis-wrap)) { grid-template-columns: minmax(230px, 1fr) auto minmax(230px, 1fr); column-gap: 36px; grid-template-areas: "head stage acts" "karen stage acts" "karen stage moves"; grid-template-rows: auto auto 1fr; }
+  [data-vs="big"][data-vb="center"] :is(.ls-stage, .rep-wrap .ls-stage, .vis-board) { width: min(var(--max), calc(100vw - 600px), max(300px, calc(100svh - var(--ls-rest, 48px)))); }
+  [data-vs="big"][data-vb="center"] #view-play .board-wrap { width: min(var(--max), calc(100vw - 600px), calc(100svh - 134px)); }
+}
+/* análisis con el tablero en medio: Karen a la izquierda y el resumen a la derecha */
+@media (min-width: 1440px) {
+  [data-vb="center"] .az-grid { grid-template-columns: minmax(0, 300px) minmax(0, min(620px, max(340px, calc(100svh - 316px)))) minmax(0, 1fr); grid-template-areas: "coach left right"; grid-template-rows: auto; column-gap: 34px; }
+  [data-vb="center"] .az-coach-row { flex-direction: column-reverse; align-items: center; gap: 24px; } [data-vb="center"] .az-coach .k-say { flex: none; width: 100%; } [data-vb="center"] .az-coach .k-face { width: 110px; height: 110px; }
+  [data-vb="center"] .az-coach .speech::before { left: 50%; margin-left: -10px; top: auto; bottom: -13px; border-left: 0; border-right: 3px solid #1b1424; }
+  [data-vs="big"][data-vb="center"] .az-grid { grid-template-columns: minmax(0, 270px) minmax(0, min(760px, max(340px, calc(100svh - 270px)))) minmax(0, 1fr); }
+  .cols-home { grid-template-columns: 1.2fr 1fr 1fr; } .cols-home .c0 { grid-row: auto; }
+  .cols-map { grid-template-columns: 330px minmax(0, 1fr); }
+}
+/* laptops bajitas (una ventana de 13 pulgadas deja unos 600 px de alto) */
+@media (min-width: 1024px) and (max-height: 700px) {
+  .view { padding-top: 18px; } #view-arena { padding-top: 18px; }
+  .ls-head { padding-bottom: 12px; } .ls-head .icon-btn { width: 42px; height: 42px; } .ls-tl h2, #view-duel .ls-tl h2 { font-size: 24px; }
+  body.in-lesson #view-lesson, body.in-game #view-game, body.in-duel #view-duel { padding-top: 8px; }
+  .ls-grid { --ls-rest: 116px; } body .pl-game .ls-grid { --ls-rest: 142px; } body .pl-game.timed .ls-grid { --ls-rest: 206px; } #view-duel.du-game .ls-grid { --ls-rest: 142px; }
+  .ls-info { display: none; } .pl-game.timed .du-mat { display: none; }
+  .pl-clock { padding: 2px 14px; } .pl-clock b { font-size: 19px; }
+  .rep-wrap .ls-stage, .vis-board { width: min(var(--max), 56vw, max(300px, calc(100svh - 112px))); }
+  .ls-karen .kf { height: clamp(110px, calc(100svh - 330px), 300px); } .ls-say { font-size: 16px; padding: 16px 16px 12px; }
+  .mv-list { max-height: 170px; } .ls-acts > .btn, .pl-game .ls-acts > .btn { min-height: 46px; }
+  .vis-opts { margin-bottom: 18px; } .vis-target.big { font-size: 72px; }
+  #view-play .board-wrap { width: min(var(--max), 56vw, max(300px, calc(100svh - 138px))); }
+  .cols-arena .pl-card { padding: 20px; } .cols-arena .pl-top .k-face { width: 72px; height: 72px; } .cols-arena .pl-opts { margin-top: 14px; }
+}
+@media (min-width: 1160px) and (max-height: 700px) {
+  [data-vb="center"] .rep-wrap .ls-stage, [data-vb="center"] .vis-board { width: min(var(--max), calc(100vw - 600px), max(300px, calc(100svh - 112px))); }
+  [data-vb="center"] #view-play .board-wrap { width: min(var(--max), calc(100vw - 600px), max(300px, calc(100svh - 138px))); }
+}
+/* en teléfono el subtítulo va debajo del título: junto a los botones no cabe */
+@media (max-width: 599px) { .ls-tl { flex-direction: column; align-items: flex-start; gap: 0; } .ls-tl h2 { font-size: 19px; line-height: 1.15; max-width: 100%; } .ls-tl span { font-size: 13px; max-width: 100%; } }
+@media (min-width: 1024px) and (max-height: 700px) {
+  #view-play { min-height: calc(100svh - 150px); }
+  .az-grid { grid-template-columns: minmax(0, min(620px, 50vw, max(340px, calc(100svh - 246px)))) minmax(0, 1fr); }
+  [data-vb="right"] .az-grid { grid-template-columns: minmax(0, 1fr) minmax(0, min(620px, 50vw, max(340px, calc(100svh - 246px)))); }
+}
+/* los avisos salen del lado donde no está el tablero */
+@media (min-width: 1024px) {
+  .play-head .t h2 { white-space: normal; }
+  body:is(.in-play, .in-lesson) #toast { left: 24px !important; right: auto !important; max-width: 280px !important; transform: none !important; animation: none; }
+  body:is(.in-play, .in-lesson) .ach-pop { left: 24px; transform: none; animation: none; }
+  [data-vb="left"] body:is(.in-play, .in-lesson) :is(#toast, .ach-pop) { left: auto !important; right: 24px !important; }
+}
+@media (min-width: 1160px) { [data-vb="center"] body:is(.in-play, .in-lesson) :is(#toast, .ach-pop) { left: auto !important; right: 24px !important; } }
+@media (min-width: 1024px) and (max-width: 1159px) { [data-vb="center"] body.in-play :is(#toast, .ach-pop) { left: auto !important; right: 24px !important; } }
+@media (min-width: 1160px) and (max-height: 700px) { [data-vs="big"][data-vb="center"] .ls-karen .kf { height: clamp(100px, calc(100svh - 430px), 260px); } }
+@media (max-width: 899px) and (orientation: portrait) { [data-vk="mini"] body:is(.in-game, .in-duel) .ls-grid { row-gap: 14px; } }

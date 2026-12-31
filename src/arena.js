@@ -164,11 +164,11 @@ async function plStart(lvl, color, clock, resume) {
     h('div', { class: 'ls-head' },
       h('button', { class: 'icon-btn', 'aria-label': 'Salir de la partida', onclick: () => plAskExit() }, icon('i-close')),
       h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, `Karen ${FREE_LV[lvl].name}`), h('span', null, `Nivel ${lvl + 1}${timed ? ', ' + C[2] : ''}`))),
-      h('button', { class: 'icon-btn', 'aria-label': 'Girar el tablero', onclick: () => { G.board.flip(G.board.orient === 'w' ? 'b' : 'w'); } }, icon('i-flip'))),
+      h('button', { class: 'icon-btn', 'aria-label': 'Girar el tablero', onclick: () => { G.board.flip(G.board.orient === 'w' ? 'b' : 'w'); } }, icon('i-flip')), vistaBtn()),
     h('div', { class: 'ls-grid' },
       h('div', { class: 'ls-karen' }, h('div', { class: 'kf' }, G.fig.body), bub),
       h('div', { class: 'ls-stage' }, clocks ? clocks.top : null, host, clocks ? clocks.bot : null, mat, info),
-      acts));
+      acts, G.moves = h('div', { class: 'mv-list' })));
   Object.assign(G, { p, bub, info, mat, acts, clocks });
   G.board = new Board(host);
   if (color === 'b') G.board.flip('b');
@@ -337,8 +337,9 @@ async function plHint(tok) {
 }
 async function plOfferDraw(tok) {
   const G = PL; if (!G || G.tok !== tok || G.over || G.asking) return;
+  const say = (t, o) => { if (karenHidden()) toast(t); return plSay(t, o); }; // con Karen oculta, su respuesta sale como aviso
   const ply = G.g.history().length;
-  if (ply < 16) return plSay('¿Tablas tan pronto? ¡Si apenas empezamos!', { mood: 'happy' });
+  if (ply < 16) return say('¿Tablas tan pronto? ¡Si apenas empezamos!', { mood: 'happy' });
   G.asking = true; plInfo('Karen lo está pensando…'); G.fig.pose({ mood: 'think', emote: 'think' });
   let adv = null;
   try { await engine.init(); const r = await engine.analyze(G.g.fen(), 12); const kc = G.color === 'w' ? 'b' : 'w'; adv = kc === 'w' ? r.cp : -r.cp; } catch (e) { adv = null; }
@@ -347,7 +348,7 @@ async function plOfferDraw(tok) {
   plInfo();
   const accept = adv != null && (adv <= -120 || (Math.abs(adv) <= 50 && ply >= 40) || (nonPawnMaterial(G.g.fen()) <= 10 && Math.abs(adv) <= 90));
   if (accept) return plEnd(tok, 'draw', 'Tablas de común acuerdo.');
-  plSay(adv != null && adv >= 200 ? 'No, gracias: voy ganando. ¡Defiéndete!' : 'Mejor sigamos jugando. Todavía hay partida.', { mood: 'point' });
+  say(adv != null && adv >= 200 ? 'No, gracias: voy ganando. ¡Defiéndete!' : 'Mejor sigamos jugando. Todavía hay partida.', { mood: 'point' });
 }
 function plResign(tok) {
   const G = PL; if (!G || G.tok !== tok || G.over) return;
@@ -449,7 +450,7 @@ function visOpen(mode, black) {
   const startBtn = h('button', { class: 'btn primary big', onclick: () => visGo() }, icon('i-play'), 'Empezar');
   root.append(h('div', { class: 'ls-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Salir', onclick: () => { plClose(); setTab('arena'); } }, icon('i-close')),
-    h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, 'Visión de tablero'), h('span', null, `Tu récord: ${best}`)))),
+    h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, 'Visión de tablero'), h('span', null, `Tu récord: ${best}`))), vistaBtn()),
   h('div', { class: 'vis-wrap' }, h('div', { class: 'vis-side' },
     h('div', { class: 'vis-opts' }, modeSeg, sideSeg),
     h('div', { class: 'vis-hud' }, G.scoreEl, G.target), G.bar), host,
@@ -593,7 +594,7 @@ async function repTrain(id) {
   G.prog = h('div', { class: 'rep-prog' }, h('i'));
   root.append(h('div', { class: 'ls-head' },
     h('button', { class: 'icon-btn', 'aria-label': 'Volver', onclick: () => repOpen() }, icon('i-close')),
-    h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, r.name), h('span', null, `Con ${r.side === 'w' ? 'blancas' : 'negras'}`)))),
+    h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, r.name), h('span', null, `Con ${r.side === 'w' ? 'blancas' : 'negras'}`))), vistaBtn()),
   h('div', { class: 'rep-wrap' }, h('div', { class: 'rep-side' },
     h('div', { class: 'k-note rep-note' }, h('div', { class: 'k-face', 'aria-hidden': 'true' }, fig.body), h('div', { class: 'speech k-say' }, h('span', { class: 'm-name' }, MASCOT.name), cap)),
     G.prog), h('div', { class: 'ls-stage' }, host), G.acts = h('div', { class: 'ls-acts' })));

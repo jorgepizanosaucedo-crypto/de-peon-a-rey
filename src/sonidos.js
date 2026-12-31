@@ -1,4 +1,4 @@
-/* De Peón a Rey — sonidos. Todo lo que se oye son grabaciones reales con licencia libre (CC0): golpes de madera, papel,
+/* De Peón a Rey — sonidos. Menos la vocecita de Karen, todo lo que se oye son grabaciones reales con licencia libre (CC0): golpes de madera, papel,
    lápiz e instrumentos de una orquesta de cámara. Están en assets/sonidos (créditos en LICENSE.txt de esa carpeta) y las
    prepara tools/make_sonidos.py. SND_FILES es la lista de archivos: la pone tools/build.py.
    Los instrumentos se llaman nombre-NOTA (nota MIDI): para tocar otra nota se usa la grabación más cercana, más rápida o
@@ -47,7 +47,7 @@ const Snd = {
 const FX_BAND = ['pieza', 'comer', 'tomar', 'golpe', 'hoja', 'lapiz', 'sello', 'tic', 'rama', 'corcho', 'fosforo', 'marimba', 'campana'];
 const FX_BIG = ['arpa', 'trompeta', 'piano', 'bajo', 'cuerdas', 'timbal', 'platillo', 'triangulo', 'redoble', 'crece', 'gong'];
 const Sound = {
-  ctx: null, voiceAt: -1,
+  ctx: null,
   on() { return S.settings.sound !== false; },
   ensure() {
     try {
@@ -56,7 +56,7 @@ const Sound = {
       return this.ctx;
     } catch (e) { return null; }
   },
-  // Lo que pasa en el tablero suena a madera; lo que escribe Karen, a lápiz y papel; lo que se gana, a marimba y campanas;
+  // Lo que pasa en el tablero suena a madera; lo que Karen anota, a lápiz y papel; lo que se gana, a marimba y campanas;
   // los finales de partida, a banda.
   play(kind, delay = 0, n = 0) {
     if (!this.on()) return; const c = this.ensure(); if (!c) return;
@@ -85,8 +85,14 @@ const Sound = {
       case 'done': mar(76, 0, 0.42); mar(83, 0.1, 0.45); break;
       case 'brilliant': [72, 76, 79, 84].forEach((m, i) => mar(m, i * 0.065, 0.4)); bell(96, 0.26, 0.2); break;
       case 'levelup': [67, 71, 74, 79].forEach((m, i) => mar(m, i * 0.09, 0.48)); bell(91, 0.36, 0.26); break;
-      // ---- Karen: escribe con lápiz mientras habla
-      case 'voice': if (t - this.voiceAt < 0.075) return; this.voiceAt = t; at('lapiz', 0, 0.2, 0.9 + Math.random() * 0.35); break;
+      // ---- Karen y sus papeles
+      case 'voice': { // la vocecita de Karen: un pulso cortito por letra (es suya desde el principio, no es una grabación)
+        const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), v = c.currentTime + 0.01 + delay;
+        o.type = 'square'; o.frequency.value = 560 * (0.95 + Math.random() * 0.1);
+        f.type = 'lowpass'; f.frequency.value = 2400;
+        g.gain.setValueAtTime(0.0001, v); g.gain.exponentialRampToValueAtTime(0.024, v + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, v + 0.034);
+        o.connect(f); f.connect(g); g.connect(c.destination); o.start(v); o.stop(v + 0.05); break;
+      }
       case 'pop': at('corcho', 0, 0.3, near); break;
       case 'page': at('hoja', 0, 0.4, near); break;
       case 'pencil': at('lapiz', 0, 0.6, near); at('lapiz', 0.09, 0.5, near); break;

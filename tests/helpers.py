@@ -46,7 +46,7 @@ def open_app(browser, state=None, viewport=(390, 844), dark=False, mobile=False,
     page = ctx.new_page()
     page.on("console", lambda m: (m.type == "error") and page.__dict__.setdefault("console_errors", []).append(m.text))
     page.goto(url or BASE)
-    page.wait_for_selector("#view-map .plan, .gate, #view-map", timeout=15000)
+    page.wait_for_selector("#view-home .plan, .gate, #view-home", timeout=15000)
     page.wait_for_timeout(300)
     return ctx, page
 

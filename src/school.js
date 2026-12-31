@@ -205,7 +205,7 @@ function schOpen(id) {
   root.append(
     h('div', { class: 'ls-head' },
       h('button', { class: 'icon-btn', 'aria-label': 'Salir de la lección', onclick: () => schAskExit() }, icon('i-close')),
-      h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, x.l.name), h('span', null, x.b.name)), prog)),
+      h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, x.l.name), h('span', null, x.b.name)), prog), vistaBtn()),
     h('div', { class: 'ls-grid' },
       h('div', { class: 'ls-karen' }, h('div', { class: 'kf' }, LS.fig.body), bub),
       h('div', { class: 'ls-stage' }, host, panel, info),

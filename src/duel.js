@@ -96,7 +96,7 @@ function duelMaybeIntro() {
   if (!duelReady() || S.duel.seen) return;
   clearTimeout(duelMaybeIntro.t);
   duelMaybeIntro.t = setTimeout(() => {
-    if (DUEL_CINE || DU || session || LS || tour || document.body.classList.contains('gated') || !['map', 'school'].includes(Music.view)) return;
+    if (DUEL_CINE || DU || session || LS || tour || document.body.classList.contains('gated') || !['home', 'map', 'school'].includes(Music.view)) return;
     if ($('.ascend, .title-ov, .modal, .qmenu')) { duelMaybeIntro(); return; } // espera a que cierres lo que está abierto
     if (!duelReady() || S.duel.seen) return;
     duelIntro();
@@ -357,11 +357,11 @@ async function duelStart(tier, color, resume) {
     h('div', { class: 'ls-head' },
       h('button', { class: 'icon-btn', 'aria-label': 'Salir del duelo', onclick: () => duelAskExit() }, icon('i-close')),
       h('div', { class: 't' }, h('div', { class: 'ls-tl' }, h('h2', null, duelName(tier)), h('span', null, 'elo ' + DUEL_TIERS[tier].range))),
-      h('button', { class: 'icon-btn', 'aria-label': 'Girar el tablero', onclick: () => { G.board.flip(G.board.orient === 'w' ? 'b' : 'w'); duelMat(); } }, icon('i-flip'))),
+      h('button', { class: 'icon-btn', 'aria-label': 'Girar el tablero', onclick: () => { G.board.flip(G.board.orient === 'w' ? 'b' : 'w'); duelMat(); } }, icon('i-flip')), vistaBtn()),
     h('div', { class: 'ls-grid' },
       h('div', { class: 'ls-karen' }, h('div', { class: 'kf' }, G.fig.body), bub),
       h('div', { class: 'ls-stage' }, host, mat, info),
-      acts));
+      acts, G.moves = h('div', { class: 'mv-list' })));
   Object.assign(G, { p, bub, info, mat, acts });
   G.board = new Board(host);
   if (color === 'b') G.board.flip('b');
@@ -407,6 +407,7 @@ function duelMat() {
   G.mat.textContent = '';
   G.mat.append(h('span', { class: 'du-side' }, h('em', null, 'Tú'), row(opp), bal > 0 ? h('b', null, '+' + bal) : null),
     h('span', { class: 'du-side' }, h('em', null, 'Karen'), row(G.color), bal < 0 ? h('b', null, '+' + -bal) : null));
+  drawMoves(G);
 }
 function duelTurn(tok) {
   const G = DU; if (!G || G.tok !== tok || G.over) return;
@@ -477,9 +478,10 @@ function duelAfter(tok, byUser) {
 }
 async function duelOfferDraw(tok) {
   const G = DU; if (!G || G.tok !== tok || G.over || G.asking) return;
+  const say = (t, o) => { if (karenHidden()) toast(t); return duelSay(t, o); }; // con Karen oculta, su respuesta sale como aviso
   const ply = G.g.history().length;
-  if (ply < 20) return duelSay(karenLine('duelDrawEarly'), { mood: 'm-winning' });
-  if (ply - G.drawAt < 16) return duelSay('Ya me ofreciste tablas hace poco. Sigamos jugando.', { mood: 'm-idle' });
+  if (ply < 20) return say(karenLine('duelDrawEarly'), { mood: 'm-winning' });
+  if (ply - G.drawAt < 16) return say('Ya me ofreciste tablas hace poco. Sigamos jugando.', { mood: 'm-idle' });
   G.drawAt = ply; duelPersist();
   G.asking = true; duelInfo('Karen lo está pensando…'); G.fig.pose({ mood: 'm-think' });
   let adv = null;
@@ -490,7 +492,7 @@ async function duelOfferDraw(tok) {
   // acepta si va perdiendo, o si la posición está pareja y la partida ya va avanzada
   const accept = adv != null && (adv <= -150 || (ply >= 60 && Math.abs(adv) <= 40) || (nonPawnMaterial(G.g.fen()) <= 10 && Math.abs(adv) <= 80));
   if (accept) return duelEnd(tok, 'draw', 'Tablas de común acuerdo.');
-  duelSay(karenLine('duelDrawNo'), { mood: 'm-winning' });
+  say(karenLine('duelDrawNo'), { mood: 'm-winning' });
   if (G.g.turn() === G.color) G.board.setInteractive(true);
 }
 function duelResign(tok) {
