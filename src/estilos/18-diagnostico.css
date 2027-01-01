@@ -1,0 +1,219 @@
+/* Análisis: variantes */
+.az-var {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--c-great) 9%, var(--surface));
+  border: 1.5px solid color-mix(in srgb, var(--c-great) 45%, var(--line));
+  animation: rise 0.35s var(--ease-spring);
+}
+.az-var-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.az-var-top strong {
+  font-family: var(--f-display);
+  color: var(--c-great);
+}
+.az-var-ev {
+  font-size: 13px;
+  text-align: right;
+}
+.az-var-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 6px 0 8px;
+  font-family: var(--f-mono);
+  font-size: 14px;
+}
+.az-var-moves .mn {
+  color: var(--muted);
+  padding: 3px 0;
+}
+.az-var-moves button {
+  border: 0;
+  background: none;
+  padding: 3px 6px;
+  border-radius: 7px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+}
+.az-var-moves button[aria-current="true"] {
+  background: var(--c-great);
+  color: #fff;
+}
+.az-var-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.az-var-acts .btn svg {
+  width: 16px;
+  height: 16px;
+}
+.az-var-tip {
+  font-size: 13px;
+  margin: 8px 0 0;
+  text-align: center;
+}
+.az-var:not([hidden]) + .az-var-tip {
+  display: none;
+}
+/* Diagnóstico */
+.progress.indet > div {
+  width: 30% !important;
+  animation: indet 1.2s ease-in-out infinite;
+}
+@keyframes indet {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+.dg-phase {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dg-ph {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.dg-ph.on {
+  background: var(--violet-soft);
+  color: var(--violet-ink);
+}
+.dg-ph.ok {
+  background: color-mix(in srgb, var(--good) 14%, var(--surface));
+  color: var(--good);
+}
+.dg-cmp {
+  display: grid;
+  gap: 2px;
+}
+.dg-cmp-row {
+  display: grid;
+  grid-template-columns: 1fr 70px 90px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.dg-cmp-row:last-child {
+  border-bottom: 0;
+}
+.dg-cmp-row.head {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.dg-cmp-row b {
+  text-align: right;
+}
+.dg-cmp-row b.up {
+  color: var(--good);
+}
+.dg-cmp-row b.down {
+  color: var(--bad);
+}
+.dg-mwrap {
+  position: relative;
+  padding-bottom: 20px;
+}
+.dg-months .dg-mb {
+  fill: color-mix(in srgb, var(--violet) 70%, transparent);
+  transform-origin: bottom;
+  transform-box: fill-box;
+  animation: mbin 0.6s var(--ease-spring) both;
+  animation-delay: calc(var(--i) * 0.03s);
+}
+@keyframes mbin {
+  from {
+    transform: scaleY(0);
+  }
+}
+.dg-months .dg-ml {
+  fill: none;
+  stroke: var(--c-blunder);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-dasharray: 3000;
+  stroke-dashoffset: 3000;
+  animation: mlin 1.4s 0.3s ease-out forwards;
+}
+@keyframes mlin {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.dg-mlab {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.dg-mlab span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.dg-op-bar {
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  margin-top: 4px;
+  overflow: hidden;
+}
+.dg-op-bar i {
+  display: block;
+  height: 100%;
+  background: var(--muted);
+  border-radius: inherit;
+}
+.dg-op-bar i.good {
+  background: var(--good);
+}
+.dg-op-bar i.bad {
+  background: var(--bad);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-fx,
+  .streak-pop .sp-flame svg,
+  .pl-streak.on svg,
+  .plan.all::after,
+  .ach-pop::after,
+  .boss-card::before,
+  .boss-q,
+  .sp-h,
+  .sp-g,
+  .pl-clock.run.low b {
+    animation: none !important;
+  }
+  .pl-task,
+  .ach,
+  .ar-anim,
+  .pl-lv,
+  .sp-perks li,
+  .dg-months .dg-mb {
+    animation: none;
+  }
+  .dg-months .dg-ml {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

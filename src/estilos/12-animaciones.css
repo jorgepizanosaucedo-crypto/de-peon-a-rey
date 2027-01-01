@@ -1,0 +1,266 @@
+/* Vida: pequeños movimientos que hacen sentir la app despierta */
+/* cambiar de sección: la vista sube un poquito mientras aparece */
+.view:not([hidden]) {
+  animation: viewrise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes viewrise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.tab[aria-selected="true"] svg {
+  animation: tabpop 0.42s var(--ease-spring);
+}
+@keyframes tabpop {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: translateY(-3px) scale(1.12);
+  }
+  100% {
+    transform: translateY(-1px);
+  }
+}
+/* chips de arriba: saltito cuando sube algo */
+.chip.bump {
+  animation: chipbump 0.55s var(--ease-spring);
+}
+.chip.bump.up {
+  border-color: color-mix(in srgb, var(--good) 55%, var(--line));
+}
+.chip.bump.down {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+}
+@keyframes chipbump {
+  30% {
+    transform: scale(1.16);
+  }
+  60% {
+    transform: scale(0.96);
+  }
+}
+/* reto diario: el tablerito del rincón flota */
+.daily::after {
+  animation: dailyfloat 9s ease-in-out infinite;
+}
+@keyframes dailyfloat {
+  50% {
+    transform: rotate(26deg) translate(-6px, 6px);
+  }
+}
+/* mundos: la pieza del fondo flota despacito */
+.wb-piece {
+  animation: wbfloat 7s ease-in-out infinite;
+}
+@keyframes wbfloat {
+  50% {
+    transform: rotate(-4deg) translateY(-7px);
+  }
+}
+/* sendero: el tramo recorrido avanza hacia tu casilla */
+.trail svg.path path.walked {
+  stroke: var(--wc);
+  opacity: 0.85;
+  animation: march 1.1s linear infinite;
+}
+@keyframes march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+/* casilla actual: un halo dorado que respira */
+.node.current .disc {
+  animation: curglow 2.4s ease-in-out infinite;
+}
+@keyframes curglow {
+  50% {
+    box-shadow:
+      0 5px 0 color-mix(in srgb, var(--wc) 62%, #000),
+      0 0 0 11px color-mix(in srgb, var(--brass) 12%, transparent);
+  }
+}
+/* las estrellas ganadas brillan de vez en cuando, cada nivel a su tiempo */
+.node.done .stars svg.lit {
+  animation: twinkle 6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.7s);
+}
+.node.done .stars svg.lit:nth-child(2) {
+  animation-delay: calc(var(--i, 0) * -0.7s - 0.12s);
+}
+.node.done .stars svg.lit:nth-child(3) {
+  animation-delay: calc(var(--i, 0) * -0.7s - 0.24s);
+}
+@keyframes twinkle {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  93% {
+    transform: scale(1.35) rotate(18deg);
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--brass) 70%, transparent));
+  }
+}
+/* casilla bloqueada: "todavía no" */
+.node .disc.nope {
+  animation: nope 0.42s ease-out;
+}
+@keyframes nope {
+  20% {
+    transform: translateX(-5px) rotate(-4deg);
+  }
+  45% {
+    transform: translateX(5px) rotate(3deg);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+/* aparecer al hacer scroll */
+.node.rv:not(.in) > * {
+  opacity: 0;
+}
+.node.rv.in > * {
+  animation: nodein 0.5s var(--ease-spring) var(--d, 0s) backwards;
+}
+.node.rv.in > .stars {
+  animation-delay: calc(var(--d, 0s) + 0.08s);
+}
+@keyframes nodein {
+  from {
+    opacity: 0;
+    transform: scale(0.55) translateY(10px);
+  }
+}
+.node.current.rv.in > .disc {
+  animation:
+    nodein 0.5s var(--ease-spring) var(--d, 0s) backwards,
+    curglow 2.4s ease-in-out 0.8s infinite;
+}
+.node.rv.in > .disc.nope,
+.node .disc.nope {
+  animation: nope 0.42s ease-out;
+}
+.world-banner.rv {
+  transition:
+    opacity 0.45s ease-out var(--d, 0s),
+    transform 0.55s var(--ease-spring) var(--d, 0s);
+}
+.world-banner.rv:not(.in) {
+  opacity: 0;
+  transform: translateY(22px) scale(0.98);
+}
+/* tablero: piezas que entran en ola y chispas al acertar */
+.pc.pc-in {
+  animation: pcin 0.34s cubic-bezier(0.3, 1.45, 0.5, 1) backwards;
+}
+@keyframes pcin {
+  from {
+    transform: translateY(-16%) scale(0.55);
+    opacity: 0;
+  }
+}
+.burst {
+  position: absolute;
+  z-index: 6;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.burst i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass);
+  opacity: 0;
+  animation: burst 0.62s cubic-bezier(0.15, 0.75, 0.3, 1) var(--d, 0s) forwards;
+}
+.burst i:nth-child(3n) {
+  background: var(--good);
+}
+.burst i:nth-child(3n + 1) {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.burst.big i {
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation-duration: 0.8s;
+}
+@keyframes burst {
+  0% {
+    transform: rotate(var(--a)) translateX(0) scale(0.3);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateX(var(--r)) rotate(140deg) scale(1);
+    opacity: 0;
+  }
+}
+.inf-prog {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+}
+.inf-prog .inf-svg {
+  width: 62px;
+  height: 34px;
+  color: var(--violet-ink);
+}
+/* progreso: las barras se llenan al entrar; reto diario: los cuadritos hacen una ola */
+#view-progress .fill {
+  transform-origin: left center;
+  animation: growx 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+}
+#view-progress .bar-row:nth-child(2) .fill {
+  animation-delay: 0.22s;
+}
+#view-progress .bar-row:nth-child(3) .fill {
+  animation-delay: 0.29s;
+}
+#view-progress .bar-row:nth-child(4) .fill {
+  animation-delay: 0.36s;
+}
+#view-progress .bar-row:nth-child(n + 5) .fill {
+  animation-delay: 0.43s;
+}
+@keyframes growx {
+  from {
+    transform: scaleX(0);
+  }
+}
+.daily .daily-sq span {
+  animation: sqwave 0.5s var(--ease-spring) backwards;
+}
+.daily .daily-sq span:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.daily .daily-sq span:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.daily .daily-sq span:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.daily .daily-sq span:nth-child(5) {
+  animation-delay: 0.24s;
+}
+@keyframes sqwave {
+  from {
+    transform: translateY(8px) scale(0.6);
+    opacity: 0;
+  }
+}

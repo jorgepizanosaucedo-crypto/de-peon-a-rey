@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Crea una partida de ejemplo simulada (dos motores debilitados) con errores típicos de nivel 600-800."""
+
 import json
 import random
 import sys
@@ -25,7 +26,11 @@ def main(out_path, seed=7):
             mv = eng.play(board, chess.engine.Limit(depth=rng.randint(2, 4), time=0.05)).move
             mover = board.turn
             board.push(mv)
-            after = ana.analyse(board, chess.engine.Limit(depth=10))["score"].pov(chess.WHITE).score(mate_score=10000)
+            after = (
+                ana.analyse(board, chess.engine.Limit(depth=10))["score"]
+                .pov(chess.WHITE)
+                .score(mate_score=10000)
+            )
             if mover == chess.WHITE and ev - after > 300 and -200 <= ev <= 250:
                 blunders += 1
             ev = after
@@ -41,8 +46,14 @@ def main(out_path, seed=7):
     game.headers["BlackElo"] = "700"
     pgn = str(game)
     res = board.result()
-    data = {"pgn": pgn, "userColor": "w", "opp": "Rival", "oppRating": 700,
-            "userResult": "win" if res == "1-0" else "loss" if res == "0-1" else "draw", "date": "Ejemplo"}
+    data = {
+        "pgn": pgn,
+        "userColor": "w",
+        "opp": "Rival",
+        "oppRating": 700,
+        "userResult": "win" if res == "1-0" else "loss" if res == "0-1" else "draw",
+        "date": "Ejemplo",
+    }
     json.dump(data, open(out_path, "w"), ensure_ascii=False)
     print(pgn)
     print("blunders", blunders, "plies", board.ply(), "attempts", attempt + 1)

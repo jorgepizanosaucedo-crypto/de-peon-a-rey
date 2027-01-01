@@ -1,0 +1,439 @@
+/* Reto diario */
+.daily {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 14px;
+  align-items: center;
+  margin-bottom: 26px;
+  padding: 18px;
+}
+.daily::after {
+  content: "";
+  position: absolute;
+  right: -48px;
+  top: -48px;
+  width: 132px;
+  height: 132px;
+  opacity: 0.32;
+  pointer-events: none;
+  background: conic-gradient(var(--sq-dark) 25%, var(--sq-light) 0 50%, var(--sq-dark) 0 75%, var(--sq-light) 0) 0 0 /
+    32px 32px;
+  border-radius: 24px;
+  transform: rotate(18deg);
+  -webkit-mask: radial-gradient(circle at 30% 70%, #000 0, transparent 70%);
+  mask: radial-gradient(circle at 30% 70%, #000 0, transparent 70%);
+}
+.daily > * {
+  position: relative;
+  z-index: 1;
+}
+.daily h3 {
+  font-size: 20px;
+  font-weight: 800;
+  margin: 2px 0 10px;
+}
+.daily .meta {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  color: var(--muted);
+}
+.daily .share-host:empty {
+  display: none;
+}
+.daily .share-host {
+  grid-column: 1 / -1;
+}
+.daily-sq {
+  display: flex;
+  gap: 5px;
+}
+.daily-sq span {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--sq-light);
+}
+.daily-sq span:nth-child(even) {
+  background: var(--sq-dark);
+}
+.daily-sq span.r1 {
+  background: var(--good);
+}
+.daily-sq span.r5 {
+  background: var(--warn);
+}
+.daily-sq span.r0 {
+  background: var(--bad);
+}
+.daily-sq.big {
+  justify-content: center;
+  margin: 0 0 18px;
+}
+.daily-sq.big span {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  animation: badgepop 0.3s var(--ease-spring) backwards;
+}
+.daily-sq.big span:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.daily-sq.big span:nth-child(3) {
+  animation-delay: 0.16s;
+}
+.daily-sq.big span:nth-child(4) {
+  animation-delay: 0.24s;
+}
+.daily-sq.big span:nth-child(5) {
+  animation-delay: 0.32s;
+}
+.share-host:empty {
+  display: none;
+}
+.share-box {
+  font-family: var(--f-body);
+  font-size: 15px;
+  min-height: 0;
+}
+.share-host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+/* Entrenamiento personal */
+.train {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 30px;
+}
+.train .card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  min-width: 0;
+}
+.train .big {
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.train .lbl {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.train .btn {
+  margin-top: auto;
+}
+.train-empty {
+  grid-column: 1 / -1;
+}
+.train-empty strong {
+  font-family: var(--f-display);
+  font-size: 18px;
+}
+
+/* Mundos */
+.world {
+  margin-bottom: 34px;
+}
+.world-banner {
+  scroll-margin-top: 72px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 22px;
+  padding: 18px 18px 0;
+  color: #fff;
+  background: var(--wc);
+}
+.world-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.09;
+  background: conic-gradient(#fff 25%, transparent 0 50%, #fff 0 75%, transparent 0) 0 0 / 28px 28px;
+  -webkit-mask: linear-gradient(115deg, transparent 40%, #000);
+  mask: linear-gradient(115deg, transparent 40%, #000);
+}
+.wb-piece {
+  position: absolute;
+  right: -18px;
+  bottom: -26px;
+  width: 136px;
+  height: 136px;
+  opacity: 0.16;
+  transform: rotate(-9deg);
+  filter: brightness(0) invert(1);
+  pointer-events: none;
+}
+.world-banner > *:not(.wb-piece) {
+  position: relative;
+}
+.wb-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+.wb-count {
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+.world-banner h2 {
+  font-size: 32px;
+  font-weight: 800;
+  margin: 6px 0 6px;
+  letter-spacing: -0.025em;
+}
+.world-banner p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 15px;
+  opacity: 0.92;
+}
+.world-banner .wb-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.world-banner .btn {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #fff;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+@media (hover: hover) {
+  .world-banner .btn:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+}
+.world-banner .prog {
+  font-size: 14px;
+  opacity: 0.9;
+}
+.wb-bar {
+  height: 6px;
+  margin: 18px -18px 0;
+  background: rgba(0, 0, 0, 0.2);
+}
+.wb-bar > i {
+  display: block;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 0 3px 3px 0;
+  transition: width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.world.locked .world-banner {
+  filter: saturate(0.15) brightness(0.92);
+}
+.lesson {
+  margin-top: 10px;
+  font-size: 15px;
+  animation: viewin 0.2s ease-out;
+}
+.lesson h3 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+.lesson ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.lesson li {
+  margin: 4px 0;
+}
+
+/* sendero de casillas */
+.trail {
+  position: relative;
+  margin-top: 14px;
+}
+.trail svg.path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.trail svg.path path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--wc) 38%, transparent);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 1 15;
+}
+.node {
+  position: absolute;
+  transform: translate(-50%, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.node .disc {
+  width: 58px;
+  height: 58px;
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 22px;
+  background: var(--surface);
+  color: var(--wc);
+  border: 2px solid color-mix(in srgb, var(--wc) 45%, var(--line));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--wc) 30%, var(--line));
+  transition:
+    transform 0.15s var(--ease-spring),
+    box-shadow 0.15s;
+}
+.node.done .disc {
+  background: var(--wc);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--wc) 62%, #000);
+}
+.node.current .disc {
+  width: 70px;
+  height: 70px;
+  border-radius: 20px;
+  font-size: 26px;
+  background: var(--wc);
+  color: #fff;
+  border: 3px solid var(--brass);
+  box-shadow:
+    0 5px 0 color-mix(in srgb, var(--wc) 62%, #000),
+    0 0 0 6px color-mix(in srgb, var(--brass) 22%, transparent);
+}
+.node.locked {
+  cursor: default;
+}
+.node.locked .disc {
+  border: 2px dashed var(--line);
+  color: var(--muted);
+  box-shadow: none;
+  background: var(--surface-2);
+}
+.node.locked .disc svg {
+  width: 20px;
+  height: 20px;
+}
+@media (hover: hover) {
+  .node:not(.locked):hover .disc {
+    transform: translateY(-3px);
+  }
+}
+.node:not(.locked):active .disc {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--wc) 62%, #000);
+}
+.node .stars {
+  display: flex;
+  gap: 1px;
+  height: 15px;
+}
+.node .stars svg {
+  width: 15px;
+  height: 15px;
+}
+.node .diff {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.node.current .stars {
+  margin-top: 2px;
+}
+/* tu pieza sobre la casilla actual */
+.token {
+  position: absolute;
+  z-index: 3;
+  width: 46px;
+  height: 52px;
+  margin-left: -23px;
+  pointer-events: none;
+  transition:
+    left 0.75s cubic-bezier(0.45, 0, 0.2, 1),
+    top 0.75s cubic-bezier(0.45, 0, 0.2, 1);
+}
+.token .tk {
+  position: absolute;
+  inset: 0 0 6px;
+  animation: bob 2.2s ease-in-out infinite;
+}
+.token .tk svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.3));
+}
+.token::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.22);
+  filter: blur(1px);
+  animation: shadowbob 2.2s ease-in-out infinite;
+}
+.token.hop .tk {
+  animation: hop 0.75s cubic-bezier(0.3, 0, 0.3, 1);
+}
+.token.drop .tk {
+  animation: dropin 0.6s var(--ease-spring);
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes shadowbob {
+  50% {
+    transform: scaleX(0.82);
+    opacity: 0.7;
+  }
+}
+@keyframes hop {
+  0% {
+    transform: none;
+  }
+  45% {
+    transform: translateY(-40px) scale(1.05);
+  }
+  80% {
+    transform: translateY(2px) scaleY(0.92);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes dropin {
+  from {
+    transform: translateY(-60px);
+    opacity: 0;
+  }
+}

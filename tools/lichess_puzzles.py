@@ -16,6 +16,7 @@ Uso:
 Después arma el sitio incluyéndolos:
     python tools/build.py data/puzzles-generados.jsonl data/puzzles-lichess.jsonl --threats data/puzzles-defensa.jsonl
 """
+
 import csv
 import io
 import json
@@ -27,9 +28,33 @@ import urllib.request
 URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "puzzles-lichess.jsonl")
-KEEP = ["mateIn1", "mateIn2", "mateIn3", "hangingPiece", "fork", "pin", "skewer", "discoveredAttack", "backRankMate", "promotion", "advantage"]
+KEEP = [
+    "mateIn1",
+    "mateIn2",
+    "mateIn3",
+    "hangingPiece",
+    "fork",
+    "pin",
+    "skewer",
+    "discoveredAttack",
+    "backRankMate",
+    "promotion",
+    "advantage",
+]
 # tema principal que decide el mundo (mismo orden de prioridad que build.py)
-PRIMARY = ["discoveredAttack", "pin", "skewer", "fork", "mateIn2", "mateIn1", "hangingPiece", "mateIn3", "backRankMate", "promotion", "advantage"]
+PRIMARY = [
+    "discoveredAttack",
+    "pin",
+    "skewer",
+    "fork",
+    "mateIn2",
+    "mateIn1",
+    "hangingPiece",
+    "mateIn3",
+    "backRankMate",
+    "promotion",
+    "advantage",
+]
 
 
 def open_source(path):
@@ -51,7 +76,9 @@ def open_source(path):
 def main(argv):
     per_group, path = 40, None
     if "--por-grupo" in argv:
-        i = argv.index("--por-grupo"); per_group = int(argv[i + 1]); del argv[i:i + 2]
+        i = argv.index("--por-grupo")
+        per_group = int(argv[i + 1])
+        del argv[i : i + 2]
     if argv:
         path = argv[0]
     rng = random.Random(2026)
@@ -62,7 +89,12 @@ def main(argv):
         if seen % 500000 == 0:
             print(f"{seen:,} puzzles leídos…", flush=True)
         try:
-            rating, pop, plays, rd = int(row["Rating"]), int(row["Popularity"]), int(row["NbPlays"]), int(row["RatingDeviation"])
+            rating, pop, plays, rd = (
+                int(row["Rating"]),
+                int(row["Popularity"]),
+                int(row["NbPlays"]),
+                int(row["RatingDeviation"]),
+            )
         except (KeyError, ValueError):
             continue
         if not (500 <= rating <= 1800) or pop < 85 or plays < 1000 or rd > 90:
@@ -74,8 +106,14 @@ def main(argv):
         key = (main_theme, rating // 100)
         bucket = groups.setdefault(key, [0, []])
         bucket[0] += 1
-        rec = {"fen": row["FEN"], "moves": row["Moves"].split(), "rating": rating,
-               "themes": [t for t in themes if t in KEEP] or ["advantage"], "src": "lichess", "id": row["PuzzleId"]}
+        rec = {
+            "fen": row["FEN"],
+            "moves": row["Moves"].split(),
+            "rating": rating,
+            "themes": [t for t in themes if t in KEEP] or ["advantage"],
+            "src": "lichess",
+            "id": row["PuzzleId"],
+        }
         # muestreo de reservorio: cada puzzle válido tiene la misma probabilidad de quedar
         if len(bucket[1]) < per_group:
             bucket[1].append(rec)
@@ -88,7 +126,8 @@ def main(argv):
     with open(OUT, "w") as out:
         for key in sorted(groups):
             for rec in groups[key][1]:
-                out.write(json.dumps(rec) + "\n"); n += 1
+                out.write(json.dumps(rec) + "\n")
+                n += 1
     print(f"Listo: {n} puzzles de Lichess en {OUT} (de {seen:,} leídos)")
 
 

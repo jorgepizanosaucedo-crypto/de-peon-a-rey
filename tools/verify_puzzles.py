@@ -14,6 +14,7 @@ Uso:
   python3 verify_puzzles.py tacticos ENTRADA.jsonl SALIDA.jsonl [procesos]
   python3 verify_puzzles.py defensa  ENTRADA.jsonl SALIDA.jsonl [procesos]
 """
+
 import json
 import math
 import multiprocessing as mp
@@ -68,7 +69,7 @@ def verify_tactic(rec):
             return None
         b.push(moves[0])
         solver = b.turn
-        mate_puzzle = any(t.startswith("mateIn") for t in rec["themes"])
+        any(t.startswith("mateIn") for t in rec["themes"])
         for i in range(1, len(moves), 2):
             sol = moves[i]
             if sol not in b.legal_moves:
@@ -126,7 +127,9 @@ def verify_threat(rec):
             return None
         legal = list(b.legal_moves)
         infos = e.analyse(b, chess.engine.Limit(depth=14), multipv=len(legal))
-        scored = sorted(((cp_of(i["score"], d), i["pv"][0]) for i in infos if i.get("pv")), key=lambda x: -x[0])
+        scored = sorted(
+            ((cp_of(i["score"], d), i["pv"][0]) for i in infos if i.get("pv")), key=lambda x: -x[0]
+        )
         best = scored[0][0]
         if best < -150:
             return None

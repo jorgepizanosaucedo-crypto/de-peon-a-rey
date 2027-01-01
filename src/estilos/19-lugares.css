@@ -1,0 +1,118 @@
+/* El trazo de Karen en toda la app: tinta, papel y letra de plumón; y cada pestaña es un lugar distinto */
+/* Lugares: color de papel y dibujo de fondo de cada pestaña (assets/fondos, dibujados con tools/make_fondos.py) */
+:root {
+  --p-inicio: #ddd2f4;
+  --p-inicio-d: #8465c4;
+  --p-mapa: #dcebcb;
+  --p-mapa-d: #5f8a4a;
+  --p-escuela: #f4f2f8;
+  --p-jugar: #f3d28f;
+  --p-jugar-d: #d9a045;
+  --p-analizar: #cfe2f2;
+  --p-analizar-d: #4f83ad;
+  --p-progreso: #f3cfdc;
+  --p-progreso-d: #c0607f;
+  --muted: #544b6b;
+  --hard: #1b1424;
+  --wob: 15px 19px 14px 20px / 19px 14px 20px 15px;
+  --wob-s: 11px 14px 10px 13px / 13px 10px 14px 11px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --p-inicio: #211837;
+    --p-inicio-d: #7c62b8;
+    --p-mapa: #14241a;
+    --p-mapa-d: #5f9a68;
+    --p-escuela: #17111f;
+    --p-jugar: #2b1c0e;
+    --p-jugar-d: #5b3c18;
+    --p-analizar: #0f2031;
+    --p-analizar-d: #4e86b3;
+    --p-progreso: #2b1220;
+    --p-progreso-d: #a8557a;
+    --muted: #b5adca;
+    --hard: #05030a;
+    --k-ink: #d9d0ea;
+    --line: #4a3f66;
+  }
+}
+:root[data-theme="dark"] {
+  --p-inicio: #211837;
+  --p-inicio-d: #7c62b8;
+  --p-mapa: #14241a;
+  --p-mapa-d: #5f9a68;
+  --p-escuela: #17111f;
+  --p-jugar: #2b1c0e;
+  --p-jugar-d: #5b3c18;
+  --p-analizar: #0f2031;
+  --p-analizar-d: #4e86b3;
+  --p-progreso: #2b1220;
+  --p-progreso-d: #a8557a;
+  --muted: #b5adca;
+  --hard: #05030a;
+  --k-ink: #d9d0ea;
+  --line: #4a3f66;
+}
+html:root {
+  transition: background-color 0.45s;
+}
+html:root[data-place="inicio"] {
+  --bg: var(--p-inicio);
+  --pat: var(--p-inicio-d);
+}
+html:root[data-place="mapa"] {
+  --bg: var(--p-mapa);
+  --pat: var(--p-mapa-d);
+}
+html:root[data-place="escuela"] {
+  --bg: var(--p-escuela);
+}
+html:root[data-place="jugar"] {
+  --bg: var(--p-jugar);
+  --pat: var(--p-jugar-d);
+}
+html:root[data-place="analizar"] {
+  --bg: var(--p-analizar);
+  --pat: var(--p-analizar-d);
+}
+html:root[data-place="progreso"] {
+  --bg: var(--p-progreso);
+  --pat: var(--p-progreso-d);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--pat, transparent);
+  opacity: 0.34;
+}
+html[data-place="inicio"] body::before {
+  opacity: 0.42;
+  -webkit-mask: url("fondos/inicio.svg") 0 0 / 420px;
+  mask: url("fondos/inicio.svg") 0 0 / 420px;
+}
+html[data-place="mapa"] body::before {
+  -webkit-mask: url("fondos/mapa.svg") 0 0 / 520px;
+  mask: url("fondos/mapa.svg") 0 0 / 520px;
+}
+html[data-place="jugar"] body::before {
+  opacity: 0.5;
+  -webkit-mask: url("fondos/jugar.svg") 0 0 / 272px;
+  mask: url("fondos/jugar.svg") 0 0 / 272px;
+}
+html[data-place="analizar"] body::before {
+  opacity: 0.5;
+  -webkit-mask: url("fondos/analizar.svg") 0 0 / 480px;
+  mask: url("fondos/analizar.svg") 0 0 / 480px;
+}
+html[data-place="progreso"] body::before {
+  opacity: 0.4;
+  -webkit-mask: url("fondos/progreso.svg") 0 0 / 360px;
+  mask: url("fondos/progreso.svg") 0 0 / 360px;
+}
+html[data-place="escuela"] body::before {
+  opacity: 1;
+  background: radial-gradient(var(--k-dot) 1.2px, transparent 1.5px) 0 0 / 22px 22px;
+}

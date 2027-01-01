@@ -14,6 +14,7 @@ Sin argumentos usa los puzzles revisados de data/:
 También acepta el CSV oficial de Lichess (lichess_db_puzzle.csv) para usar puzzles reales:
   python3 tools/build.py --lichess lichess_db_puzzle.csv
 """
+
 import base64
 import csv
 import hashlib
@@ -26,6 +27,44 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 DIST = os.path.join(ROOT, "dist")
+# Los archivos se pegan en este orden en un solo script y una sola hoja de estilos.
+# En JavaScript el orden casi no importa, salvo arranque.js, que va al final.
+SCRIPTS = [
+    "escuela/lecciones.js",
+    "escuela/escuela.js",
+    "jugar/duelo.js",
+    "karen/entrenadora.js",
+    "practica/rutina.js",
+    "jugar/partidas.js",
+    "perfil/inicio.js",
+    "sonido/efectos.js",
+    "sonido/canciones.js",
+    "analisis/en-vivo.js",
+    "nucleo/util.js",
+    "nucleo/estado.js",
+    "nucleo/datos.js",
+    "nucleo/tablero.js",
+    "nucleo/motor.js",
+    "sonido/musica.js",
+    "karen/mascota.js",
+    "nucleo/interfaz.js",
+    "practica/mapa.js",
+    "practica/infinito.js",
+    "practica/sesion.js",
+    "analisis/analizador.js",
+    "perfil/progreso.js",
+    "perfil/cuentas.js",
+    "perfil/perfiles.js",
+    "perfil/bienvenida.js",
+    "perfil/tutorial.js",
+    "perfil/foto.js",
+    "analisis/variantes.js",
+    "perfil/ajustes.js",
+    "nucleo/sin-conexion.js",
+    "nucleo/arranque.js",
+]
+# Los estilos llevan número porque ahí sí importa: una regla puede corregir a otra anterior.
+ESTILOS = sorted(f for f in os.listdir(os.path.join(SRC, "estilos")) if f.endswith(".css"))
 ORDER = ["mate1", "hanging", "defense", "fork", "mate2", "pin", "discovered", "mix"]
 CAP = 300  # hasta 20 niveles con un banco de ~15 puzzles cada uno (rotan al repetir)
 # Cada puzzle conserva su id entre versiones (el repaso y los "ya vistos" de cada persona los usan).
@@ -67,12 +106,28 @@ def load_generated(paths):
 
 
 def load_lichess(path, max_rating=1700, min_rating=500):
-    keep = {"mateIn1", "mateIn2", "hangingPiece", "fork", "pin", "skewer", "discoveredAttack", "backRankMate", "advantage", "promotion", "mateIn3"}
+    keep = {
+        "mateIn1",
+        "mateIn2",
+        "hangingPiece",
+        "fork",
+        "pin",
+        "skewer",
+        "discoveredAttack",
+        "backRankMate",
+        "advantage",
+        "promotion",
+        "mateIn3",
+    }
     out = []
     with open(path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             rating = int(row["Rating"])
-            if not (min_rating <= rating <= max_rating) or int(row["Popularity"]) < 80 or int(row["NbPlays"]) < 500:
+            if (
+                not (min_rating <= rating <= max_rating)
+                or int(row["Popularity"]) < 80
+                or int(row["NbPlays"]) < 500
+            ):
                 continue
             themes = [t for t in row["Themes"].split() if t in keep] or ["advantage"]
             out.append((row["FEN"], row["Moves"].split(), rating, themes))
@@ -102,7 +157,8 @@ def load_threats(paths, cap=CAP):
             sig = (r["last"], r["threat"])
             if r["fen"] in seen_fen or sig in seen_sig:
                 continue
-            seen_fen.add(r["fen"]); seen_sig.add(sig)
+            seen_fen.add(r["fen"])
+            seen_sig.add(sig)
             mover = piece_at(r["fen"], r["last"][:2])
             r["pawn"] = bool(mover and mover in "pP" and r["threat"][:2] == r["last"][2:4])
             out.append(r)
@@ -214,7 +270,9 @@ def csp_for(page):
     Lichess, y los servicios de Google/Firebase que usan las cuentas. Si agregas otro servicio, súmalo aquí.
     """
     inline = re.findall(r"<script>([\s\S]*?)</script>", page)
-    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(x.encode("utf-8")).digest()).decode() for x in inline)
+    hashes = " ".join(
+        "'sha256-%s'" % base64.b64encode(hashlib.sha256(x.encode("utf-8")).digest()).decode() for x in inline
+    )
     firebase = {
         "script": "https://apis.google.com https://www.gstatic.com",
         "connect": "https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://apis.google.com",
@@ -246,7 +304,10 @@ def head_html(page=""):
     esc = lambda t: t.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
     title, desc = esc(cfg["title"]), esc(cfg["description"])
     tags = [
-        '<!doctype html>', '<html lang="es">', '<head>', '<meta charset="utf-8">',
+        "<!doctype html>",
+        '<html lang="es">',
+        "<head>",
+        '<meta charset="utf-8">',
         f'<meta http-equiv="Content-Security-Policy" content="{csp_for(page)}">',
         '<meta name="referrer" content="strict-origin-when-cross-origin">',
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
@@ -261,13 +322,16 @@ def head_html(page=""):
         f'<meta property="og:title" content="{title}">',
         f'<meta property="og:description" content="{desc}">',
         f'<meta property="og:image" content="{base}og.png">',
-        '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
         '<meta property="og:locale" content="es_MX">',
         '<meta name="twitter:card" content="summary_large_image">',
     ]
     if base:
         tags += [f'<meta property="og:url" content="{base}">', f'<link rel="canonical" href="{base}">']
-    tags.append('<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>')
+    tags.append(
+        "<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>"
+    )
     tags.append('<script src="firebase-config.js"></script>')
     return "\n".join(tags) + "\n"
 
@@ -290,7 +354,8 @@ def write_sw(site):
                 rel = prefix + os.path.relpath(full, root).replace(os.sep, "/")
                 if rel.endswith(".md") or rel.endswith(".txt") or f.startswith("."):
                     continue
-                h.update(rel.encode()); h.update(open(full, "rb").read())
+                h.update(rel.encode())
+                h.update(open(full, "rb").read())
                 if rel.startswith("engine/") or rel.startswith("vendor/firebase/"):
                     continue
                 core.append(rel)
@@ -303,13 +368,19 @@ def write_sw(site):
 
 def main(argv):
     if not argv:
-        argv = [os.path.join(ROOT, "data", "puzzles-generados.jsonl"), "--threats", os.path.join(ROOT, "data", "puzzles-defensa.jsonl")]
+        argv = [
+            os.path.join(ROOT, "data", "puzzles-generados.jsonl"),
+            "--threats",
+            os.path.join(ROOT, "data", "puzzles-defensa.jsonl"),
+        ]
         extra = os.path.join(ROOT, "data", "puzzles-lichess.jsonl")
         if os.path.exists(extra):
             argv.insert(1, extra)
     threat_files = []
     if "--threats" in argv:
-        i = argv.index("--threats"); threat_files = argv[i + 1:]; argv = argv[:i]
+        i = argv.index("--threats")
+        threat_files = argv[i + 1 :]
+        argv = argv[:i]
     if argv and argv[0] == "--lichess":
         puzzles = load_lichess(argv[1])
     else:
@@ -322,16 +393,34 @@ def main(argv):
     # la pestaña Jugar y la app (en ese orden). Antes va la configuración pública del sitio (enlace del Pase de apoyo).
     site_cfg = json.load(open(os.path.join(ROOT, "config", "site.json"), encoding="utf-8"))
     support = site_cfg.get("support") or {}
-    site_js = "const SITE = " + json.dumps({"support": {"url": str(support.get("url", "")), "price": str(support.get("price", "1 USD al mes"))}}, ensure_ascii=False) + ";\n"
+    site_js = (
+        "const SITE = "
+        + json.dumps(
+            {
+                "support": {
+                    "url": str(support.get("url", "")),
+                    "price": str(support.get("price", "1 USD al mes")),
+                }
+            },
+            ensure_ascii=False,
+        )
+        + ";\n"
+    )
     snd = sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "assets", "sonidos")) if f.endswith(".mp3"))
     site_js += "const SND_FILES = " + json.dumps(snd) + ";\n"
-    app_js = site_js + "\n".join(rd(f) for f in ["lessons.js", "school.js", "duel.js", "coach.js", "train.js", "arena.js", "home.js", "sonidos.js", "songs.js", "live.js", "app.js"])
-    tpl, sample, css = rd("app.template.html"), rd("sample.json"), rd("styles.css")
-    page = (tpl.replace("{{STYLES}}", css.strip())
-               .replace("{{PIECES}}", pieces_defs())
-               .replace("{{PUZZLES}}", json.dumps(data, separators=(",", ":")))
-               .replace("{{SAMPLE}}", sample.replace("</", "<\\/"))
-               .replace("{{APPJS}}", app_js))
+    app_js = site_js + "\n".join(rd(f) for f in SCRIPTS)
+    tpl, sample, css = (
+        rd("app.template.html"),
+        rd("sample.json"),
+        "\n".join(rd("estilos/" + f) for f in ESTILOS),
+    )
+    page = (
+        tpl.replace("{{STYLES}}", css.strip())
+        .replace("{{PIECES}}", pieces_defs())
+        .replace("{{PUZZLES}}", json.dumps(data, separators=(",", ":")))
+        .replace("{{SAMPLE}}", sample.replace("</", "<\\/"))
+        .replace("{{APPJS}}", app_js)
+    )
     os.makedirs(os.path.join(DIST, "site", "engine"), exist_ok=True)
     open(os.path.join(DIST, "app.html"), "w", encoding="utf-8").write(page)
     head = head_html(page)
@@ -347,7 +436,9 @@ def main(argv):
     if not os.path.exists(cfg):
         shutil.copy(os.path.join(ROOT, "config", "firebase-config.js"), cfg)
     os.makedirs(os.path.join(DIST, "site", "data"), exist_ok=True)
-    shutil.copy(os.path.join(ROOT, "data", "openings.json"), os.path.join(DIST, "site", "data", "openings.json"))
+    shutil.copy(
+        os.path.join(ROOT, "data", "openings.json"), os.path.join(DIST, "site", "data", "openings.json")
+    )
     # sitio estático puro: GitHub Pages no necesita procesarlo con Jekyll (publica más rápido)
     open(os.path.join(DIST, "site", ".nojekyll"), "w").close()
     write_sw(os.path.join(DIST, "site"))

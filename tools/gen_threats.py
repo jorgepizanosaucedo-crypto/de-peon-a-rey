@@ -16,6 +16,7 @@ Formato (una línea JSON por puzzle):
 
 Uso: python3 gen_threats.py SALIDA.jsonl MINUTOS SEMILLA
 """
+
 import json
 import math
 import os
@@ -117,8 +118,15 @@ def check_position(ana, board, last, fen_before):
     if mover and mover.piece_type == chess.PAWN:
         rating -= 50
     rating += (len(board.piece_map()) - 16) * 5
-    return {"fen": fen_before, "last": last.uci(), "threat": thr.uci(), "ok": [m.uci() for m in ok],
-            "mate": bool(is_mate), "disc": bool(discovered and not direct), "rating": int(max(600, min(1400, rating)))}
+    return {
+        "fen": fen_before,
+        "last": last.uci(),
+        "threat": thr.uci(),
+        "ok": [m.uci() for m in ok],
+        "mate": bool(is_mate),
+        "disc": bool(discovered and not direct),
+        "rating": int(max(600, min(1400, rating))),
+    }
 
 
 seen = set()

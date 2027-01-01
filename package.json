@@ -1,0 +1,21 @@
+{
+  "name": "de-peon-a-rey",
+  "version": "2.13.0",
+  "private": true,
+  "description": "Entrenador de ajedrez gratuito en español",
+  "author": "Jorge Luis Pizano Saucedo",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "python tools/build.py",
+    "lint": "eslint src tools tests",
+    "format": "prettier --write \"src/**/*.{js,css}\" \"{tools,tests}/*.js\"",
+    "format:check": "prettier --check \"src/**/*.{js,css}\" \"{tools,tests}/*.js\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "acorn": "^8.19.2",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
+  }
+}

@@ -10,6 +10,7 @@ puzzle con solución única. Cada puzzle sigue el formato de la base de Lichess:
 Uso: python3 gen_puzzles.py SALIDA.jsonl MINUTOS SEMILLA
      GEN_SALTAR=mate1 python3 gen_puzzles.py ...   # no buscar más mates en 1 (ya hay de sobra)
 """
+
 import json
 import math
 import os
@@ -113,6 +114,7 @@ def build_solution(eng, board, pre_blunder):
 
 # ---------- theme tagging ----------
 
+
 def attacked_valuable(board, sq, mover_color):
     """Squares of enemy pieces attacked by piece on sq that are worth attacking."""
     piece = board.piece_at(sq)
@@ -144,9 +146,16 @@ def tag(fen, ucis, kind):
         back = 0 if (not solver) == chess.WHITE else 7
         if chess.square_rank(k) == back:
             mater = b.piece_at(sol[-1].to_square)
-            if mater and mater.piece_type in (chess.ROOK, chess.QUEEN) and chess.square_rank(sol[-1].to_square) == back:
+            if (
+                mater
+                and mater.piece_type in (chess.ROOK, chess.QUEEN)
+                and chess.square_rank(sol[-1].to_square) == back
+            ):
                 step = 1 if back == 0 else -1
-                front = [chess.square(f, back + step) for f in range(max(0, chess.square_file(k) - 1), min(7, chess.square_file(k) + 1) + 1)]
+                front = [
+                    chess.square(f, back + step)
+                    for f in range(max(0, chess.square_file(k) - 1), min(7, chess.square_file(k) + 1) + 1)
+                ]
                 if all((b.piece_at(s) and b.piece_at(s).color == (not solver)) for s in front if True):
                     themes.append("backRankMate")
         return themes, n
@@ -189,7 +198,9 @@ def tag(fen, ucis, kind):
             new = after & ~before & b.occupied_co[not solver]
             for t in new:
                 tp = b.piece_at(t)
-                if tp.piece_type == chess.QUEEN or (tp.piece_type == chess.ROOK and p.piece_type != chess.QUEEN):
+                if tp.piece_type == chess.QUEEN or (
+                    tp.piece_type == chess.ROOK and p.piece_type != chess.QUEEN
+                ):
                     if any(to == t for (_, to, cap) in later_caps):
                         themes.append("discoveredAttack")
                         break
@@ -211,13 +222,20 @@ def tag(fen, ucis, kind):
                 if tp and tp.color != solver and tp.piece_type in (chess.KING, chess.QUEEN):
                     ray = chess.ray(m1.to_square, t)
                     # squares beyond t along the ray (t lies between the attacker and them)
-                    beyond = [x for x in chess.SquareSet(ray)
-                              if x not in (m1.to_square, t) and t in chess.SquareSet(chess.between(m1.to_square, x))]
+                    beyond = [
+                        x
+                        for x in chess.SquareSet(ray)
+                        if x not in (m1.to_square, t) and t in chess.SquareSet(chess.between(m1.to_square, x))
+                    ]
                     beyond.sort(key=lambda x: chess.square_distance(x, t))
                     for x in beyond:
                         bp = b.piece_at(x)
                         if bp:
-                            if bp.color != solver and VAL[bp.piece_type] >= 3 and any(to == x for (_, to, cap) in later_caps):
+                            if (
+                                bp.color != solver
+                                and VAL[bp.piece_type] >= 3
+                                and any(to == x for (_, to, cap) in later_caps)
+                            ):
                                 themes.append("skewer")
                             break
     # promotion
@@ -232,9 +250,19 @@ def difficulty(themes, n, fen, ucis):
     board = chess.Board(fen)
     board.push(chess.Move.from_uci(ucis[0]))
     m1 = chess.Move.from_uci(ucis[1])
-    base = {"mateIn1": 650, "hangingPiece": 700, "fork": 1000, "mateIn2": 1100, "mateIn3": 1450,
-            "discoveredAttack": 1150, "pin": 1100, "skewer": 1150, "backRankMate": 900,
-            "promotion": 1150, "advantage": 1200}
+    base = {
+        "mateIn1": 650,
+        "hangingPiece": 700,
+        "fork": 1000,
+        "mateIn2": 1100,
+        "mateIn3": 1450,
+        "discoveredAttack": 1150,
+        "pin": 1100,
+        "skewer": 1150,
+        "backRankMate": 900,
+        "promotion": 1150,
+        "advantage": 1200,
+    }
     d = max(base.get(t, 1100) for t in themes)
     d += (n - 1) * 120
     if not board.is_capture(m1) and not board.gives_check(m1):
@@ -252,7 +280,6 @@ def play_and_mine(player, ana, rng, out, stats):
     skills = {chess.WHITE: rng.randint(0, 8), chess.BLACK: rng.randint(0, 8)}
     opening_plies = rng.randint(2, 8)
     prev_eval = None  # eval from side to move POV
-    history_fens = []
     for ply in range(160):
         if board.is_game_over():
             break
@@ -266,7 +293,6 @@ def play_and_mine(player, ana, rng, out, stats):
             res = player.play(board, chess.engine.Limit(depth=rng.randint(1, 4), time=0.03))
             mv = res.move
         fen_before = board.fen()
-        mover = board.turn
         board.push(mv)
         if board.is_game_over():
             break
@@ -275,7 +301,13 @@ def play_and_mine(player, ana, rng, out, stats):
         # prev_eval was from mover POV before the move; from solver POV it's -prev_eval
         if prev_eval is not None and ply >= opening_plies:
             before_solver = -prev_eval
-            if ev >= 280 and before_solver <= 120 and abs(ev) < MATE_CP or ev >= MATE_CP - 5000 and before_solver < MATE_CP - 5000:
+            if (
+                ev >= 280
+                and before_solver <= 120
+                and abs(ev) < MATE_CP
+                or ev >= MATE_CP - 5000
+                and before_solver < MATE_CP - 5000
+            ):
                 if "mate1" in SKIP and ev >= MATE_CP - 150:  # mate en 1: ya hay de sobra
                     prev_eval = ev
                     continue
@@ -286,8 +318,13 @@ def play_and_mine(player, ana, rng, out, stats):
                     moves, kind = sol
                     ucis = [mv.uci()] + [m.uci() for m in moves]
                     themes, n = tag(fen_before, ucis, kind)
-                    rec = {"fen": fen_before, "moves": ucis, "themes": themes, "n": n,
-                           "rating": difficulty(themes, n, fen_before, ucis)}
+                    rec = {
+                        "fen": fen_before,
+                        "moves": ucis,
+                        "themes": themes,
+                        "n": n,
+                        "rating": difficulty(themes, n, fen_before, ucis),
+                    }
                     out.write(json.dumps(rec) + "\n")
                     out.flush()
                     stats["ok"] += 1

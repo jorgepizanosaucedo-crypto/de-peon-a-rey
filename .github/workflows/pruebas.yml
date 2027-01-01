@@ -25,6 +25,14 @@ jobs:
         run: |
           python tools/build.py
           git diff --stat --exit-code --ignore-cr-at-eol -- docs ':!docs/firebase-config.js'
+      - name: Estilo del código
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+          pip install ruff==0.16.9
+          ruff check .
+          ruff format --check .
       - name: Lecciones sin errores
         run: node tools/check_lessons.js --rapido
       - name: Pruebas de punta a punta (la app real en Chromium)

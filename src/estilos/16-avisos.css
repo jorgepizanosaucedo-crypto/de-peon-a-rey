@@ -1,0 +1,38 @@
+/* Aviso de versión nueva y del navegador de Instagram */
+.upd-bar {
+  position: fixed;
+  z-index: 91;
+  left: 50%;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 20px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--brass) 55%, var(--line));
+  box-shadow: var(--shadow-lift);
+  animation: drop 0.5s var(--ease-spring) both;
+  font-size: 14px;
+}
+.upd-bar > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--brass);
+  flex: none;
+}
+.upd-bar span {
+  flex: 1;
+  min-width: 0;
+}
+.upd-bar .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.warn-in-app {
+  border: 1px solid color-mix(in srgb, var(--warn) 50%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  margin-bottom: 12px;
+}

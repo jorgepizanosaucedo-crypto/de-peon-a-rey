@@ -1,3 +1,5 @@
+# dependencias de desarrollo (npm install)
+node_modules/
 # salida intermedia del build (lo publicado vive en docs/)
 dist/
 __pycache__/

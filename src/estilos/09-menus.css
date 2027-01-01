@@ -1,0 +1,353 @@
+/* Menú rápido (sonido, música y consejos) */
+.qmenu {
+  position: fixed;
+  z-index: 85;
+  width: min(300px, calc(100vw - 24px));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: var(--shadow-lift);
+  animation: qin 0.2s var(--ease-spring);
+  transform-origin: 90% 0;
+}
+@keyframes qin {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+.qrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .qrow:hover {
+    background: var(--surface-2);
+  }
+}
+.qrow strong {
+  display: block;
+  font-size: 15px;
+}
+.qrow small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  border-radius: 99px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.3s var(--ease-spring);
+}
+.switch:checked {
+  background: var(--violet);
+}
+.switch:checked::after {
+  transform: translateX(18px);
+}
+.switch:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* Celebración */
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 70;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 400px) {
+  .world-banner h2 {
+    font-size: 28px;
+  }
+  .chip {
+    padding: 0 8px;
+    font-size: 13px;
+    height: 30px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .pip {
+    width: 28px;
+  }
+  .result h2 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 440px) {
+  .brand > span:not(.brand-mark) {
+    display: none;
+  }
+}
+
+/* la app no se muestra dentro de páginas ajenas (protección contra clickjacking) */
+.framed body > :not(.framed-msg) {
+  display: none !important;
+}
+.framed-msg {
+  max-width: 420px;
+  margin: 20vh auto 0;
+  padding: 24px;
+  text-align: center;
+  font-family: var(--f-body);
+}
+
+/* Tu foto en la barra y su menú */
+.me-chip {
+  position: relative;
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+.me-av {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  background: var(--violet);
+  color: #fff;
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 13px;
+}
+.me-av img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.me-chip .me-mute {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.qhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.qhead .avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 19px;
+  box-shadow: none;
+}
+.qwho {
+  min-width: 0;
+}
+.qwho strong {
+  display: block;
+  font-family: var(--f-display);
+  font-size: 17px;
+  line-height: 1.2;
+}
+.qwho small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.qacts {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.qbtn {
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .qbtn:hover {
+    background: var(--surface-2);
+  }
+}
+.qbtn.danger {
+  color: var(--bad);
+}
+
+/* Ventana de confirmación */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: rgba(20, 16, 32, 0.62);
+  animation: viewin 0.15s ease-out;
+}
+.modal-card {
+  margin: auto;
+  width: min(400px, 100%);
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lift);
+  animation: rise 0.4s var(--ease-spring) both;
+}
+.modal-card h2 {
+  font-size: 24px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.modal-card p {
+  margin: 0 0 16px;
+}
+.btn.danger-btn {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+}
+
+/* Perfiles guardados en la pantalla de inicio */
+.who-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.who-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 66px;
+}
+.who-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--line);
+  transition:
+    transform 0.1s,
+    border-color 0.15s,
+    box-shadow 0.1s;
+}
+@media (hover: hover) {
+  .who-btn:hover {
+    border-color: color-mix(in srgb, var(--violet) 50%, var(--line));
+  }
+}
+.who-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.who-btn .avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 19px;
+}
+.who-txt {
+  flex: 1;
+  min-width: 0;
+}
+.who-txt strong {
+  display: block;
+  font-family: var(--f-display);
+  font-size: 18px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who-txt small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.who-go {
+  width: 20px;
+  height: 20px;
+  transform: rotate(180deg);
+  color: var(--muted);
+  flex: none;
+}
+.who-del {
+  width: 42px;
+  height: 42px;
+}
+.who-del svg {
+  width: 18px;
+  height: 18px;
+}
+.who-confirm {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  font-weight: 700;
+  font-size: 15px;
+}

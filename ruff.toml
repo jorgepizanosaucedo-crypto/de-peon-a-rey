@@ -1,0 +1,6 @@
+line-length = 110
+exclude = ["node_modules", "dist", "docs"]
+
+[lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501", "E701", "E702", "E731", "E741", "B007", "B023", "B904", "E402"]

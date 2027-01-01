@@ -1,0 +1,396 @@
+/* Modo infinito */
+/* tarjeta del mapa: los colores de todos los mundos corren detrás de un ∞ que se dibuja solo */
+.inf-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  margin: -8px 0 28px;
+  padding: 18px;
+  border: 0;
+  color: #fff;
+  background: var(--w-mate1);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--w-mate1) 55%, #000);
+}
+.inf-bg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  z-index: -3;
+  pointer-events: none;
+  background: var(--violet);
+  animation: infslide 18s linear infinite;
+  will-change: transform;
+}
+.inf-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0.1;
+  background: conic-gradient(#fff 25%, transparent 0 50%, #fff 0 75%, transparent 0) 0 0 / 28px 28px;
+  -webkit-mask: linear-gradient(105deg, transparent 45%, #000);
+  mask: linear-gradient(105deg, transparent 45%, #000);
+}
+.inf-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(18, 10, 36, 0.42), rgba(18, 10, 36, 0.08) 75%);
+}
+@keyframes infslide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.inf-card .inf-svg {
+  width: 104px;
+  height: 56px;
+  color: #fff;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.18));
+}
+@media (max-width: 380px) {
+  .inf-card .inf-svg {
+    width: 76px;
+    height: 42px;
+  }
+}
+.inf-txt {
+  min-width: 0;
+}
+.inf-k {
+  font-family: var(--f-display);
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+.inf-card h3 {
+  font-size: 20px;
+  font-weight: 800;
+  margin: 2px 0 6px;
+}
+.inf-meta {
+  margin: 0 0 12px;
+  font-size: 14px;
+  opacity: 0.95;
+}
+.inf-meta strong {
+  font-weight: 800;
+}
+.inf-btn {
+  background: #fff;
+  border-color: #fff;
+  color: #33206b;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
+}
+@media (hover: hover) {
+  .inf-btn:hover {
+    background: #f3eefc;
+  }
+}
+.inf-btn:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.inf-card.locked {
+  box-shadow: none;
+}
+.inf-card.locked .inf-bg {
+  animation: none;
+  filter: saturate(0.12) brightness(0.82);
+}
+.inf-card.locked .inf-svg .inf-run {
+  animation: none;
+  opacity: 0;
+}
+.inf-btn:disabled {
+  opacity: 0.55;
+}
+/* el ∞: un trazo tenue y dos "cometas" que le dan la vuelta */
+.inf-svg {
+  overflow: visible;
+}
+.inf-svg path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inf-svg .inf-base {
+  stroke: currentColor;
+  stroke-width: 2.1;
+  opacity: 0.24;
+}
+.inf-svg .inf-run {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-dasharray: 18 82;
+  opacity: 0.75;
+  animation: infrun 3.6s linear infinite;
+}
+.inf-svg .inf-run.r2 {
+  stroke: var(--brass);
+  stroke-dasharray: 8 92;
+  opacity: 1;
+  animation-delay: -1.8s;
+}
+@keyframes infrun {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* durante la partida: corazones, puzzles resueltos y racha */
+.inf-hearts {
+  gap: 2px;
+  padding: 0 9px;
+}
+.inf-hearts svg {
+  width: 17px;
+  height: 17px;
+}
+.inf-hearts .empty {
+  color: var(--muted);
+  opacity: 0.55;
+}
+.inf-hearts .lost {
+  animation: heartlost 0.7s ease-in;
+}
+.inf-hearts .gained {
+  animation: heartgain 0.6s var(--ease-spring) 0.45s backwards;
+}
+.inf-hearts.hurt .heart {
+  animation: none;
+}
+.inf-hearts.hurt .heart.lost {
+  animation: heartlost 0.7s ease-in;
+}
+@keyframes heartlost {
+  0% {
+    transform: scale(1.4);
+    color: var(--bad);
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(8px) scale(0.6) rotate(-20deg);
+    opacity: 0.2;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes heartgain {
+  from {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.45);
+  }
+}
+.pips.inf {
+  position: relative;
+  align-items: center;
+  gap: 12px;
+}
+.inf-pips {
+  display: flex;
+  gap: 6px;
+}
+.pips.inf .pip {
+  width: 28px;
+}
+.inf-count,
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 50px;
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.inf-count {
+  justify-content: flex-end;
+  color: var(--ink);
+}
+.inf-count svg,
+.streak svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.inf-count svg {
+  color: var(--violet-ink);
+}
+.inf-count.bump b,
+.streak.bump {
+  animation: streakpop 0.4s var(--ease-spring);
+}
+.streak {
+  opacity: 0.4;
+  transition:
+    opacity 0.2s,
+    color 0.2s;
+}
+.streak.on {
+  opacity: 1;
+  color: var(--warn);
+}
+.streak.hot {
+  color: var(--bad);
+}
+.streak.hot svg {
+  animation: flicker 0.9s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+@keyframes streakpop {
+  40% {
+    transform: scale(1.4);
+  }
+}
+@keyframes flicker {
+  50% {
+    transform: scale(1.14, 1.2) rotate(-5deg);
+  }
+}
+.rec-flash {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+  white-space: nowrap;
+  background: var(--brass);
+  color: #2a1d04;
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 15px;
+  padding: 5px 14px;
+  border-radius: 99px;
+  box-shadow: 0 3px 0 var(--gold-edge);
+  animation: recflash 2.6s ease-in-out forwards;
+}
+@keyframes recflash {
+  0% {
+    transform: translate(-50%, 0) scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(-50%, -120%) scale(1.08);
+    opacity: 1;
+  }
+  20%,
+  80% {
+    transform: translate(-50%, -120%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -150%);
+    opacity: 0;
+  }
+}
+/* "¡Nivel N!" encima del tablero */
+.lvl-up {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  border-radius: 14px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: viewin 0.2s ease-out;
+}
+.lvl-up .lu-k {
+  font-weight: 700;
+  color: var(--muted);
+  font-size: 16px;
+}
+.lvl-up .lu-n {
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: clamp(42px, 15cqi, 76px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--brass-ink);
+  text-shadow: 0 3px 0 color-mix(in srgb, var(--brass) 30%, transparent);
+  animation: stampin 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.lvl-up .lu-h {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 800;
+  font-size: 17px;
+  animation: capin 0.3s 0.3s ease-out both;
+}
+.lvl-up .lu-h svg {
+  width: 20px;
+  height: 20px;
+}
+.lvl-up .muted-h {
+  color: var(--muted);
+}
+.lvl-up.out {
+  opacity: 0;
+  transform: scale(1.04);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+/* resultado */
+.inf-score {
+  display: grid;
+  justify-items: center;
+  margin: 4px 0 12px;
+}
+.inf-score .inf-svg.big {
+  width: 132px;
+  height: 80px;
+  color: var(--violet-ink);
+  margin-bottom: -6px;
+}
+.inf-score .n {
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.inf-score .l {
+  color: var(--muted);
+  font-weight: 700;
+}
+.inf-result.record .inf-score .n {
+  color: var(--brass-ink);
+  animation: pop 0.5s var(--ease-spring) 0.2s backwards;
+}
+@media (max-width: 360px) {
+  .pips.inf {
+    gap: 8px;
+  }
+  .pips.inf .pip {
+    width: 22px;
+  }
+  .inf-count,
+  .streak {
+    min-width: 42px;
+  }
+}

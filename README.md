@@ -5,81 +5,152 @@
 <h1 align="center">De Peón a Rey</h1>
 
 <p align="center">
-  Entrenador de ajedrez gratuito: aprende desde cero con Karen, entrena táctica por niveles y revisa tus partidas con Stockfish.<br>
-  Pensado para llegar de no saber mover las piezas a 1500 de elo, todo en el navegador.
+  Entrenador de ajedrez gratuito, en español y sin anuncios.<br>
+  Aprende desde cero con Karen, entrena táctica por niveles y revisa tus partidas con Stockfish, todo en el navegador.
 </p>
 
 <p align="center">
   <a href="https://jorgepizanosaucedo-crypto.github.io/de-peon-a-rey/"><strong>Abrir la app</strong></a>
 </p>
 
-<table>
-  <tr>
-    <td><img src="screenshots/escuela.png" alt="Escuela de Karen con el título ganado y la siguiente lección"></td>
-    <td><img src="screenshots/leccion.png" alt="Lección de la apertura escocesa: Karen explica cada jugada y una flecha marca la tuya"></td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/mapa.png" alt="Mapa de niveles con la pieza de rango sobre el nivel actual"></td>
-    <td><img src="screenshots/puzzle.png" alt="Puzzle de horquilla en el tablero verde y morado"></td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/infinito.png" alt="Modo infinito: tres corazones, puzzles resueltos y racha de aciertos"></td>
-    <td><img src="screenshots/infinito-record.png" alt="Resultado del modo infinito con un récord nuevo"></td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/tutorial.png" alt="Karen, la mascota, explica los rangos con una corona puesta"></td>
-    <td><img src="screenshots/rango.png" alt="Pantalla de progreso con el rango y sus requisitos"></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="https://github.com/jorgepizanosaucedo-crypto/de-peon-a-rey/actions/workflows/pruebas.yml"><img src="https://github.com/jorgepizanosaucedo-crypto/de-peon-a-rey/actions/workflows/pruebas.yml/badge.svg" alt="Estado de las pruebas"></a>
+</p>
 
 <p align="center">
-  <img src="screenshots/analisis.png" alt="Revisión de una partida con la clasificación de cada jugada">
+  <a href="README.en.md">Read this in English</a>
 </p>
+
+<p align="center">
+  <img src="screenshots/recorrido.gif" alt="Recorrido: desde Inicio se abre un nivel, se resuelve un puzzle de defensa y empieza una partida contra Karen">
+</p>
+
+Juego ajedrez, tengo unos 600 de elo y quiero llegar a 1500. Hice esta app para entrenar justo lo que me falta. La uso mucho, y de ahí sale lo que le voy agregando.
 
 ## Qué hace
 
-- **Escuela de Karen:** 56 lecciones en 11 bloques. Primero lo básico para quien nunca ha jugado (el tablero, cada pieza, las reglas, los primeros mates y una partida contra Karen) y luego la teoría en el orden que recomiendan entrenadores y libros: principios de apertura, finales esenciales, partidas abiertas, gambitos, 1.d4, defensas contra 1.e4 y 1.d4, aperturas de flanco y planes del medio juego. Cada lección es corta: Karen explica, practicas en el tablero y al final juegas contra ella. Cada bloque te da un título, de Peón curioso a Rey de la teoría.
-- **Tu plan de hoy:** tres o cuatro tareas cortas que cambian cada día según lo que más te ayuda (el reto diario, tu repaso, tu tema más débil, tus errores, la siguiente lección o una partida), con racha de días seguidos, meta de la semana y 30 logros para desbloquear.
-- **Jugar contra Karen:** partidas completas en 8 niveles, de principiante a unos 1750 de elo, con o sin reloj. Puedes deshacer, pedir pistas y analizar la partida al terminar. Y al final del camino, la jefa final: Karen maestra, que no te deja deshacer ni una jugada.
-- **Entrena jugando:** repertorio de aperturas de memoria con repaso espaciado, visión de tablero (encuentra casillas contra el reloj) y reto entre amigos (los mismos 5 puzzles con un enlace, a ver quién gana).
-- **Inicio:** al abrir ves qué sigue: tu próximo nivel, el plan de hoy, el reto diario, tu entrenamiento y cómo va tu progreso.
-- **Mapa de niveles:** ocho mundos de táctica (mate en 1, piezas colgadas, defensa, horquillas, mate en 2, clavadas, ataques descubiertos y táctica mixta) con 138 niveles en total, hasta 20 por mundo. Repetir un nivel trae puzzles nuevos.
-- **Modo infinito:** puzzles sin fin que mezclan todos los mundos y se ponen más difíciles con cada acierto. Tres corazones, un nivel nuevo cada 5 puzzles y tu récord para superar.
-- **Un nivel secreto:** cuando termines todos los mundos y todas las lecciones, Karen tiene algo preparado. No te diremos qué es.
-- **Rangos de Peón a Rey:** tu pieza sube con rating táctico y mundos completados. Para Rey: 1500 y todos los niveles con 3 estrellas.
-- **Defensa:** puzzles donde primero descubres qué amenaza tu rival y luego te defiendes.
-- **Reto diario:** cinco puzzles iguales para todos cada día, con resultado para compartir.
-- **Revisión de partidas:** trae tus partidas de Chess.com o Lichess y Stockfish califica cada jugada como lo hace Chess.com, con brillantes (también cuando dejas una pieza colgada a propósito) y grandes jugadas. Barra de evaluación, reproducción automática y animaciones para cada jugada: la insignia de brillante aparece grande y vuela a su casilla, y al final el rey que gana se lleva la corona. Karen te comenta cada jugada: qué hiciste bien, qué estuvo mal, qué podía hacer tu rival y cuál era la mejor, y te muestra la línea en el tablero.
-- **Tablero vivo:** piezas que vuelan y aterrizan, capturas con pedacitos, rey que tiembla en jaque, y flechas y círculos para planear tus jugadas (clic derecho, o mantener presionado con el dedo).
-- **Diagnóstico de Karen:** revisa todo tu historial de partidas de Chess.com o Lichess (por partes: pausas y sigue donde se quedó) y te dice qué errores repites, en qué parte de la partida fallas más, qué piezas pierdes, cómo te va con cada apertura, si vas mejorando mes a mes y qué practicar. Después revisa solo las partidas nuevas desde la última fecha.
-- **Probar otras jugadas:** en el análisis mueves las piezas y Stockfish te dice al momento cómo queda la variante y cuál era la mejor.
-- **Repaso espaciado:** los puzzles que fallas y los errores de tus partidas vuelven en 1, 3 y 7 días hasta que los dominas.
-- **Practica con tus errores:** cada error de tus partidas se vuelve un puzzle, agrupado por tipo (piezas sin defensa, tácticas que no ves, mates…). Al resolverlo o fallarlo, Karen te explica qué pasó en tu partida.
-- **Karen, la mascota:** da el tutorial, enseña en la Escuela y te aconseja de vez en cuando, con cientos de frases distintas. Pone cara y gesto según lo que dice (señala lo que te está explicando, levanta el puño o el pulgar cuando aciertas, saluda con ✌ y guiño, se pone nerviosa cuando algo sale mal…), parpadea, mueve la boca al hablar y sostiene la lupa cuando analiza.
-- **Vidas:** cinco vidas que se recuperan cada 30 minutos; se pierde una por cada puzzle fallado en los niveles y al salir a la mitad. El repaso, tus errores, el reto diario, la Escuela y las partidas contra Karen no gastan vidas. Con el Pase de apoyo (opcional) las vidas no tienen límite y apoyas a que la app siga gratis.
-- **Tu pantalla, a tu modo:** con el botón Vista eliges si Karen sale completa, en una línea u oculta, y en computadora si el tablero va a la izquierda, en medio o a la derecha y de qué tamaño.
-- **Cada pestaña es un lugar:** la mesa de Inicio, el mapa, el cuaderno de la Escuela, el club de ajedrez, la mesa de detective y la sala de trofeos tienen su propio fondo dibujado y su propia canción.
-- **Análisis en vivo:** mientras Stockfish revisa tu partida, el tablero avanza, la lupa sigue la jugada que está pensando y Karen llena la planilla y comenta.
-- **Detalles:** música tranquila en los menús, lo-fi para estudiar en la Escuela y un tema propio para el duelo, foto de perfil, varios perfiles en la misma computadora y cuentas opcionales para sincronizar entre dispositivos.
+**Aprender.** La Escuela de Karen tiene 56 lecciones en 11 bloques, desde cómo se mueve cada pieza hasta aperturas, finales y planes del medio juego. Karen explica, tú practicas en el tablero y al final juegas contra ella.
+
+**Entrenar.** Un mapa de 8 mundos y 138 niveles con 1950 puzzles. Lo que fallas vuelve en 1, 3 y 7 días hasta que lo dominas. También hay reto diario, modo infinito, puzzles de defensa, repertorio de aperturas y visión de tablero.
+
+**Jugar.** Partidas completas contra Karen en 8 niveles, de principiante a unos 1750 de elo, con reloj, pistas y deshacer. Al final del camino espera un nivel secreto.
+
+**Analizar.** Trae tus partidas de Chess.com o Lichess, o pega un PGN. Stockfish califica cada jugada y Karen te explica qué pasó y cuál era la mejor.
+
+<p align="center">
+  <img src="screenshots/analisis-en-vivo.gif" alt="Stockfish revisa la partida de la ópera de Morphy: la lupa sigue la jugada que está pensando, aparece una jugada brillante y termina en mate">
+</p>
+
+<p align="center"><em>Análisis en vivo de la partida de la ópera (Morphy, París, 1858).</em></p>
+
+**Saber en qué fallas.** El diagnóstico revisa todo tu historial, por partes si es largo, y te dice qué errores repites, en qué fase fallas, cómo te va con cada apertura y si vas mejorando mes a mes. Cada error se vuelve un puzzle tuyo.
+
+**Volver mañana.** Plan de hoy, racha, meta de la semana, 30 logros y un rango que sube de Peón a Rey.
+
+<table>
+  <tr>
+    <td><img src="screenshots/inicio.png" alt="Inicio con el siguiente nivel, el plan de hoy, el reto diario y el modo infinito"></td>
+    <td><img src="screenshots/mapa.png" alt="Mapa con la lista de mundos y el sendero de niveles"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/leccion.png" alt="Lección de la apertura escocesa explicada por Karen"></td>
+    <td><img src="screenshots/partida.png" alt="Partida contra Karen con las jugadas anotadas junto al tablero"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/analisis.png" alt="Revisión de una partida con una jugada brillante y el resumen"></td>
+    <td><img src="screenshots/progreso.png" alt="Progreso con el rango, el rating táctico y la precisión por tema"></td>
+  </tr>
+</table>
+
+En el teléfono funciona igual, también en modo oscuro y sin conexión. Se puede instalar como app.
+
+<p align="center">
+  <img src="screenshots/celular.png" alt="Inicio, mapa, puzzle y progreso en un teléfono, en modo claro y oscuro">
+</p>
+
+<sub>El avance de las capturas es de un perfil de demostración. Se generan con <code>python tools/capturas.py</code>.</sub>
 
 ## Cómo está hecho
 
-- Página estática en HTML, CSS y JavaScript, sin frameworks ni servidor. Funciona sin conexión (service worker) y avisa cuando hay versión nueva.
-- Pruebas de punta a punta con Playwright que corren solas en GitHub Actions en cada push.
-- Stockfish 17.1 en WebAssembly dentro de un Web Worker; tablero propio en SVG.
-- Sonidos de verdad: piezas de madera, papel y lápiz grabados, y música tocada con instrumentos reales (piano, contrabajo, flauta, clarinete, trompeta con sordina…).
-- 1950 puzzles generados con Stockfish y revisados para que tengan una solución única. Cada posición, respuesta y práctica de la Escuela también se revisó con Stockfish.
-- Cuentas opcionales con Firebase (Google o correo).
+HTML, CSS y JavaScript sin frameworks. Un script en Python junta los archivos de `src/` en una página estática que publica GitHub Pages.
+
+```mermaid
+flowchart LR
+  subgraph Navegador
+    UI[Interfaz y tablero propio]
+    SF[Stockfish 17.1 en WebAssembly]
+    LS[(Progreso local)]
+    SW[Service worker]
+  end
+  UI <-->|Web Worker| SF
+  UI <--> LS
+  UI --- SW
+  UI -->|tus partidas| API[Chess.com y Lichess]
+  UI <-->|cuenta opcional| FB[(Firebase)]
+```
+
+| Parte | Con qué |
+|---|---|
+| Motor | Stockfish 17.1 en WebAssembly, dentro de un Web Worker |
+| Tablero y animaciones | DOM, SVG y Web Animations API, sin librerías |
+| Sonido y música | Web Audio API con grabaciones de instrumentos y piezas reales |
+| Sin conexión | Service worker con aviso de versión nueva |
+| Cuentas (opcionales) | Firebase Auth y Firestore |
+| Pruebas | Playwright: más de 200 comprobaciones sobre la app real, en cada push |
+
+El código está separado por lo que hace:
+
+```
+src/nucleo/     tablero, motor, progreso guardado y arranque
+src/practica/   mapa, puzzles, modo infinito y rutina diaria
+src/escuela/    lecciones
+src/jugar/      partidas contra Karen, repertorio y visión de tablero
+src/analisis/   revisión de partidas y variantes
+src/karen/      la mascota y sus explicaciones
+src/perfil/     Inicio, Progreso, cuentas y tutorial
+src/sonido/     efectos y música
+src/estilos/    hojas de estilo
+```
+
+En cada push, GitHub Actions revisa el estilo del código, las lecciones y la app completa.
+
+## Retos técnicos
+
+**Decidir cuándo una jugada es brillante.** No basta con que sea la mejor: tiene que entregar algo. La app compara qué piezas quedan en peligro antes y después de mover, resolviendo los cambios en cada casilla solo con jugadas legales, y mide la jugada hecha con una búsqueda aparte del motor.
+
+**Revisar cientos de partidas sin servidor.** El diagnóstico corre en el navegador de quien lo usa. Guarda dos marcas, la partida más nueva y la más vieja ya revisadas, y avanza desde ahí en las dos direcciones. Se puede pausar o cerrar la página y sigue sin repetir ni saltarse partidas.
+
+**Unir el progreso de dos dispositivos.** Quedarse con la copia más reciente borraba avance: un teléfono casi vacío podía pisar meses de práctica. Ahora gana la copia con más avance y de la otra se rescata todo lo que solo puede subir, como estrellas, lecciones y logros.
+
+**Una página que solo ejecuta su propio código.** La política de seguridad (CSP) lleva la huella del script, calculada en cada build. Si alguien inyecta otro script, el navegador no lo corre.
+
+**1950 puzzles con una sola respuesta correcta.** Se generan y se revisan con Stockfish para que no haya dos soluciones buenas. Las posiciones de la Escuela pasan por la misma revisión.
+
+**Que quepa en cualquier pantalla.** Una prueba abre cada sección en 12 tamaños, de 360 px a 2560 px de ancho, y falla si algo se encima, queda pegado o se sale.
+
+## Correrlo en tu computadora
+
+```bash
+git clone https://github.com/jorgepizanosaucedo-crypto/de-peon-a-rey.git
+cd de-peon-a-rey
+python tools/build.py
+python -m http.server 8000 --directory docs
+```
+
+Abre http://localhost:8000. La guía completa (pruebas, generar puzzles, publicar tu copia) está en [`DESARROLLO.md`](DESARROLLO.md) y el historial de versiones en [`CHANGELOG.md`](CHANGELOG.md).
+
+## Lo que sigue
+
+- Servidor propio con inicio de sesión propio, para no depender de Firebase.
+- Dominio propio.
 
 ## Seguridad y privacidad
 
-Sin anuncios, analíticas ni cookies. Sin cuenta, tu progreso nunca sale de tu navegador. La página solo ejecuta su propio código (CSP) y no depende de servidores ajenos. Detalles en [`SECURITY.md`](SECURITY.md).
+Sin anuncios, analíticas ni cookies. Sin cuenta, tu progreso no sale de tu navegador. Detalles en [`SECURITY.md`](SECURITY.md).
 
 ## Autor
 
-Hecho por **Jorge Luis Pizano Saucedo** ([@jorgepizanosaucedo-crypto](https://github.com/jorgepizanosaucedo-crypto)).
-
-Mi red social :D. https://instagram.com/j_pizano0?srtk=MXYyNXViMW03M241Ng%3D%3D
+Hecho por **Jorge Luis Pizano Saucedo** ([@jorgepizanosaucedo-crypto](https://github.com/jorgepizanosaucedo-crypto)), estudiante de ingeniería en la Universidad de Colima. Instagram: [@j_pizano0](https://instagram.com/j_pizano0).
 
 Karen, la mascota, fue ilustrada por **Karen**.
 
@@ -93,5 +164,3 @@ Karen, la mascota, fue ilustrada por **Karen**.
 - Nombres de aperturas de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings): CC0.
 - Sonidos: grabaciones CC0 de [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), [Kenney](https://kenney.nl), OpenGameArt y Freesound (detalle en [`assets/sonidos/LICENSE.txt`](assets/sonidos/LICENSE.txt)).
 - Tipografías Shantell Sans, Atkinson Hyperlegible e IBM Plex Mono: SIL Open Font License.
-
-¿Quieres correrlo en tu computadora, generar más puzzles o publicar tu copia? Ve [`DESARROLLO.md`](DESARROLLO.md).

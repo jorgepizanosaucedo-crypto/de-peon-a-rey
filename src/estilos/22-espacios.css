@@ -1,0 +1,374 @@
+/* Espacios: aire parejo en todos los tamaños y un acomodo propio para computadoras y tabletas */
+/* La barra de arriba llega de lado a lado, no solo hasta donde termina el contenido */
+.topbar {
+  background: none;
+  border-bottom: 0;
+  border-image: linear-gradient(var(--bg) calc(100% - 2.5px), var(--k-ink) 0) fill 0 / 0 / 0 100vmax;
+}
+.chip {
+  height: 34px;
+}
+.chip-btn {
+  position: relative;
+}
+.chip-btn::after {
+  content: "";
+  position: absolute;
+  inset: -8px -3px;
+} /* el dedo atina aunque el chip sea bajito */
+.seg button {
+  min-height: 38px;
+}
+.col > :last-child {
+  margin-bottom: 0;
+}
+.cols > .col + .col {
+  margin-top: 26px;
+}
+.ar-more {
+  margin-top: 26px;
+}
+.kbd-hint,
+.touch-hint {
+  --x: 0;
+}
+@media (max-width: 959px), (pointer: coarse) {
+  .cmp .kbd-hint {
+    display: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .cmp .touch-hint {
+    display: none;
+  }
+}
+/* sin barra de pestañas, los avisos bajan hasta la orilla: ahí no tapan los botones */
+body.in-play,
+body.in-lesson {
+  --tabbar: 0px;
+}
+.status {
+  margin-top: 28px;
+}
+@media (max-width: 340px) {
+  .tab {
+    font-size: 11px;
+  }
+  .wk-card {
+    gap: 10px;
+  }
+  .wk-ring-box {
+    width: 80px;
+    height: 80px;
+  }
+  .wk-card .seg button {
+    padding-inline: 6px;
+  }
+}
+/* El marco del tablero mide 7 px por fuera: lo que va arriba o abajo empieza después */
+.rep-side {
+  margin-bottom: 18px;
+}
+.rep-note {
+  margin-bottom: 14px;
+}
+.rep-prog {
+  height: 10px;
+  border: 2px solid var(--k-ink);
+  background: var(--surface);
+  margin: 0;
+}
+.rep-wrap .ls-acts {
+  padding-top: 20px;
+}
+.rep-wrap .ls-acts:empty {
+  padding: 0;
+}
+.vis-side {
+  margin-bottom: 18px;
+}
+.vis-bar {
+  margin: 0;
+}
+.vis-go {
+  margin-top: 20px;
+}
+.vis-target {
+  padding-left: 8px;
+}
+.ls-grid {
+  gap: 14px;
+}
+.ls-acts {
+  padding-top: 6px;
+}
+.du-mat {
+  margin-top: 12px;
+}
+.pl-clock {
+  margin: 0 0 14px;
+}
+.board-wrap + .pl-clock,
+.ls-board + .pl-clock {
+  margin: 14px 0 0;
+}
+/* franjas de jugadores del análisis: despegadas del marco y de los botones, y las piezas capturadas sin encimarse */
+.az-pl {
+  padding: 2px 0 13px 26px;
+}
+.az-pl.me {
+  padding: 14px 0 4px 26px;
+}
+.az-cap-pc {
+  width: 18px;
+  height: 18px;
+  margin-right: -4px;
+}
+.az-pl .cap {
+  margin-left: 6px;
+  margin-right: 4px;
+}
+.navrow {
+  margin-top: 12px;
+  gap: 10px;
+}
+.az-var-tip {
+  margin-top: 14px;
+}
+.sc-lad {
+  width: 34px;
+  height: 34px;
+}
+.sc-ladder {
+  gap: 8px;
+}
+.pl-lvls {
+  gap: 10px 8px;
+}
+.pl-opts {
+  gap: 16px 22px;
+}
+.kpi,
+.acc-row,
+.dg-kpi,
+.stat-grid,
+.ar-grid {
+  gap: 12px;
+}
+.avatar-btn {
+  overflow: visible;
+}
+/* los avisos de logro bajan desde arriba: abajo tapaban los botones */
+.ach-pop,
+body.in-play .ach-pop,
+body.in-lesson .ach-pop {
+  bottom: auto;
+  top: calc(66px + env(safe-area-inset-top, 0px));
+  border: 2.5px solid var(--k-ink);
+  border-radius: var(--wob);
+}
+.ach-pop.out {
+  transform: translate(-50%, -30px);
+}
+@keyframes achin {
+  from {
+    transform: translate(-50%, -60px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Partida en teléfono: Karen un poco más chica para que quepan los relojes y los botones */
+@media (max-width: 899px) and (orientation: portrait) {
+  .pl-game .ls-grid {
+    gap: 10px;
+  }
+  .pl-game .ls-karen {
+    min-height: 124px;
+  }
+  .pl-game .ls-karen .kf {
+    width: 74px;
+    height: 121px;
+  }
+  .pl-game .ls-say {
+    margin-bottom: 8px;
+    padding: 13px 14px 10px;
+  }
+  .pl-game .pl-clock {
+    padding-block: 3px;
+    margin-bottom: 12px;
+  }
+  .pl-game .board-wrap + .pl-clock,
+  .pl-game .ls-board + .pl-clock {
+    margin: 13px 0 0;
+  }
+  .pl-game .du-mat {
+    margin-top: 10px;
+    min-height: 18px;
+  }
+  .pl-game .ls-info {
+    margin-top: 2px;
+  }
+  .pl-game .ls-grid {
+    --ls-rest: 340px;
+  }
+  .pl-game.timed .ls-grid {
+    --ls-rest: 444px;
+  }
+}
+@media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) {
+  .pl-game .ls-karen {
+    min-height: 98px;
+  }
+  .pl-game .ls-karen .kf {
+    width: 56px;
+    height: 92px;
+  }
+  .pl-game .ls-info {
+    display: none;
+  }
+  .pl-game .ls-acts > .btn {
+    min-height: 46px;
+  }
+  .pl-game.timed .du-mat {
+    display: none;
+  }
+  .ls-stage .board-wrap {
+    width: min(100%, max(200px, calc(100svh - var(--ls-rest))));
+  }
+  .vis-board .board-wrap {
+    width: min(100%, max(200px, calc(100svh - 348px)));
+  }
+  .rep-wrap .ls-stage .board-wrap {
+    width: min(100%, max(200px, calc(100svh - 306px)));
+  }
+  .status {
+    margin-top: 20px;
+  }
+  .pl-game .ls-grid {
+    --ls-rest: 276px;
+  }
+  .pl-game.timed .ls-grid {
+    --ls-rest: 372px;
+  }
+}
+/* Teléfono acostado: el tablero siempre completo, con los controles a un lado */
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1023px) {
+  .ls-head {
+    padding-bottom: 12px;
+  }
+  .ls-info {
+    display: none;
+  }
+  .ls-grid {
+    --ls-rest: 78px;
+  }
+  .pl-game .ls-grid {
+    --ls-rest: 104px;
+  }
+  .pl-game.timed .ls-grid {
+    --ls-rest: 158px;
+  }
+  .pl-game.timed .du-mat {
+    display: none;
+  }
+  .pl-game .pl-clock {
+    margin: 0 0 11px;
+    padding: 1px 10px;
+  }
+  .pl-game .board-wrap + .pl-clock,
+  .pl-game .ls-board + .pl-clock {
+    margin: 11px 0 0;
+  }
+  .rep-wrap,
+  .vis-wrap {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "side stage" "acts stage";
+    grid-template-rows: auto 1fr;
+    gap: 12px 22px;
+  }
+  .rep-side,
+  .vis-side {
+    grid-area: side;
+    margin: 0;
+  }
+  .rep-wrap .ls-acts {
+    padding: 0;
+    align-content: start;
+  }
+  .rep-wrap .ls-stage,
+  .vis-board {
+    grid-area: stage;
+    width: max(200px, calc(100svh - 78px));
+  }
+  .rep-wrap .ls-stage .board-wrap,
+  .vis-board .board-wrap {
+    width: 100%;
+  }
+  .vis-go {
+    grid-area: acts;
+    margin: 0;
+  }
+  .vis-go .btn {
+    width: 100%;
+  }
+  .vis-opts {
+    justify-content: flex-start;
+  }
+  .vis-color .vis-sq {
+    width: 120px;
+    height: 120px;
+  }
+}
+/* Tabletas (y ventanas medianas) */
+@media (min-width: 700px) and (min-height: 601px) {
+  .app {
+    max-width: 700px;
+  }
+  .ls-head,
+  .ls-grid,
+  .ls-result,
+  .srch,
+  .lv {
+    max-width: 640px;
+    margin-inline: auto;
+  }
+  .ls-stage .board-wrap,
+  #view-play .board-wrap {
+    max-width: 640px;
+  }
+  .rep-list,
+  .games {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+}
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 900px) {
+  .ls-stage .board-wrap {
+    width: min(100%, 640px, calc(100svh - var(--ls-rest)));
+  }
+  .vis-wrap,
+  .rep-wrap {
+    max-width: 600px;
+  }
+  .ls-opts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+  .pl-game .ls-grid {
+    --ls-rest: 350px;
+  }
+  .pl-game.timed .ls-grid {
+    --ls-rest: 452px;
+  }
+  .vis-board .board-wrap,
+  .rep-wrap .ls-stage .board-wrap {
+    width: 100%;
+    max-width: 600px;
+  }
+  #view-play .board-wrap {
+    width: min(100%, 600px, calc(100svh - 330px));
+  }
+}
