@@ -139,10 +139,9 @@ python -m http.server 8000 --directory docs
 
 Abre http://localhost:8000. La guía completa (pruebas, generar puzzles, publicar tu copia) está en [`DESARROLLO.md`](DESARROLLO.md) y el historial de versiones en [`CHANGELOG.md`](CHANGELOG.md).
 
-## Lo que sigue
+## Estado
 
-- Servidor propio con inicio de sesión propio, para no depender de Firebase.
-- Dominio propio.
+La 2.13 es la versión estable. El proyecto está terminado por ahora: funciona completo y no hay cambios grandes planeados.
 
 ## Seguridad y privacidad
 
